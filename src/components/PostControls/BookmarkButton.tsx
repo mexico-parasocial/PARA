@@ -4,7 +4,7 @@ import {Trans, useLingui} from '@lingui/react/macro'
 
 import {useCleanError} from '#/lib/hooks/useCleanError'
 import {type Shadow} from '#/state/cache/post-shadow'
-import {useFeedFeedbackContext} from '#/state/feed-feedback'
+import {useFeedItemFeedback} from '#/features/feedFeedback'
 import {useBookmarkMutation} from '#/state/queries/bookmarks/useBookmarkMutation'
 import {useRequireAuth} from '#/state/session'
 import {useTheme} from '#/alf'
@@ -63,7 +63,10 @@ export function usePostBookmark({
   const {t: l} = useLingui()
   const {mutateAsync: bookmark} = useBookmarkMutation()
   const cleanError = useCleanError()
-  const {feedDescriptor} = useFeedFeedbackContext()
+  const {
+    sendPrivate,
+    feedback: {feedDescriptor},
+  } = useFeedItemFeedback()
 
   const isBookmarked = !!post.viewer?.bookmarked
 
@@ -79,6 +82,7 @@ export function usePostBookmark({
         post,
       })
 
+      sendPrivate({type: 'save'}, post.uri)
       ax.metric('post:bookmark', {
         uri: post.uri,
         authorDid: post.author.did,
@@ -102,6 +106,7 @@ export function usePostBookmark({
         uri: post.uri,
       })
 
+      sendPrivate({type: 'unsave'}, post.uri)
       ax.metric('post:unbookmark', {
         uri: post.uri,
         authorDid: post.author.did,

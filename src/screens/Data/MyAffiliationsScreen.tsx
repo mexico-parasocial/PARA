@@ -6,10 +6,7 @@ import {Trans} from '@lingui/react/macro'
 import {useFocusEffect, useNavigation} from '@react-navigation/native'
 
 import {getVoteBreakdownByParty} from '#/lib/cabildeo-party-alignment'
-import {
-  getPartyNinthId,
-  PARTY_COMPASS_PROFILE_BY_ID,
-} from '#/lib/compass/party-distributions'
+import {getPartyNinthId} from '#/lib/compass/party-distributions'
 import {
   COMPASS_ID_TO_NINTH_NAME,
   NINTH_NAME_TO_COMPASS_ID,
@@ -23,6 +20,7 @@ import {usePoliticalAffiliation} from '#/state/shell/political-affiliation'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import {CompassMini} from '#/components/CompassMini'
+import {Check_Stroke2_Corner0_Rounded as CheckIcon} from '#/components/icons/Check'
 import {Compass_Stroke2_Corner0_Rounded as CompassIcon} from '#/components/icons/Compass'
 import {TimesLarge_Stroke2_Corner0_Rounded as XIcon} from '#/components/icons/TimesLarge'
 import * as Layout from '#/components/Layout'
@@ -303,7 +301,20 @@ export function MyAffiliationsScreen() {
             <Trans>My Affiliations</Trans>
           </Header.TitleText>
         </Header.Content>
-        <Header.Slot />
+        <Header.Slot fitContent>
+          {hasChanges && (
+            <Button
+              label={_(msg`Save changes`)}
+              onPress={handleSave}
+              disabled={isLoading}
+              color="primary"
+              size="small">
+              <ButtonText>
+                <Trans>Save</Trans>
+              </ButtonText>
+            </Button>
+          )}
+        </Header.Slot>
       </Header.Outer>
 
       <Layout.Center style={styles.center}>
@@ -323,19 +334,6 @@ export function MyAffiliationsScreen() {
               <Text style={[a.text_md, a.font_bold, t.atoms.text]}>
                 <Trans>Your position on the compass</Trans>
               </Text>
-              {hasChanges && (
-                <Button
-                  label={_(msg`Save changes`)}
-                  onPress={handleSave}
-                  disabled={isLoading}
-                  color="primary"
-                  size="small"
-                  shape="default">
-                  <ButtonText>
-                    <Trans>Save</Trans>
-                  </ButtonText>
-                </Button>
-              )}
             </View>
             <View style={[a.align_center, a.mb_md]}>
               <CompassMini
@@ -405,12 +403,11 @@ export function MyAffiliationsScreen() {
             <Text style={[a.text_md, a.font_bold, t.atoms.text, a.mb_md]}>
               <Trans>Political Party</Trans>
             </Text>
-            <View style={[a.gap_md]}>
+            <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
               {POLITICAL_AFFILIATION_OPTIONS.party.map(party => {
                 const isSelected = pendingAffiliations.some(
                   a => a.id === party.id,
                 )
-                const profile = PARTY_COMPASS_PROFILE_BY_ID[party.id]
                 return (
                   <TouchableOpacity
                     key={party.id}
@@ -420,13 +417,15 @@ export function MyAffiliationsScreen() {
                       msg`Select or clear this party affiliation`,
                     )}
                     accessibilityState={{selected: isSelected}}
+                    aria-pressed={isSelected}
                     onPress={() => handleToggleParty(party)}
                     style={[
-                      a.p_md,
-                      a.rounded_md,
+                      a.px_md,
+                      a.py_sm,
+                      a.rounded_full,
                       a.flex_row,
                       a.align_center,
-                      a.gap_md,
+                      a.gap_sm,
                       {
                         backgroundColor: isSelected
                           ? party.color + '15'
@@ -439,33 +438,16 @@ export function MyAffiliationsScreen() {
                     ]}>
                     <View
                       style={{
-                        width: 16,
-                        height: 16,
-                        borderRadius: 8,
+                        width: 8,
+                        height: 8,
+                        borderRadius: 4,
                         backgroundColor: party.color,
                       }}
                     />
-                    <View style={[a.flex_1]}>
-                      <Text style={[a.font_bold, a.text_sm, t.atoms.text]}>
-                        {party.name}
-                      </Text>
-                      {profile && (
-                        <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
-                          {profile.totalMembers.toLocaleString()} members •{' '}
-                          {profile.descriptors.slice(0, 2).join(', ')}
-                        </Text>
-                      )}
-                    </View>
-                    {isSelected && (
-                      <View
-                        style={[
-                          a.p_xs,
-                          a.rounded_full,
-                          {backgroundColor: party.color},
-                        ]}>
-                        <Text style={{color: '#fff', fontSize: 10}}>✓</Text>
-                      </View>
-                    )}
+                    <Text style={[a.font_semi_bold, a.text_sm]}>
+                      {party.name}
+                    </Text>
+                    {isSelected && <CheckIcon size="xs" style={t.atoms.text} />}
                   </TouchableOpacity>
                 )
               })}

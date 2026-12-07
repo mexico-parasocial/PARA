@@ -314,12 +314,14 @@ export function Outer({
         value={presentation?.safeAreaInsets ?? safeAreaInsets}>
         <Context.Provider value={context}>
           <BreakpointWidthContext.Provider value={presentation?.width}>
-            <SheetGestureRoot style={isHeightConstrained && a.flex_1}>
+            <SheetGestureRoot
+              style={isHeightConstrained && [a.flex_1, a.flex_shrink]}>
               <View
                 testID={testID}
                 style={[
                   a.relative,
                   isHeightConstrained && a.flex_1,
+                  IS_ANDROID && isHeightConstrained && a.flex_shrink,
                   presentationMaxHeight != null && {
                     maxHeight: presentationMaxHeight,
                   },

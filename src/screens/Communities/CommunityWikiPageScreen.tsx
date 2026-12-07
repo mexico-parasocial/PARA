@@ -75,9 +75,11 @@ export function CommunityWikiPageScreen({route, navigation}: Props) {
               <Trans>Wiki</Trans>
             )}
           </Layout.Header.TitleText>
-          <Layout.Header.SubtitleText>
-            {communityName}
-          </Layout.Header.SubtitleText>
+          {!agoraThread && !officialThread && (
+            <Layout.Header.SubtitleText>
+              {communityName}
+            </Layout.Header.SubtitleText>
+          )}
         </Layout.Header.Content>
         <Layout.Header.Slot>
           {canOrganize && page && !isEditing ? (
@@ -276,6 +278,7 @@ function WikiEditor({
       setError(_(msg`Paste a post link or an at:// post URI.`))
       return
     }
+    const sameDiscussion = threadUri && threadUri === existing?.record.threadUri
     save.mutate(
       {
         existing,
@@ -286,10 +289,10 @@ function WikiEditor({
           title: title.trim(),
           body,
           threadUri,
-          pollUri:
-            threadUri === existing?.record.threadUri
-              ? existing?.record.pollUri
-              : undefined,
+          pollUri: sameDiscussion ? existing?.record.pollUri : undefined,
+          previousPollUris: sameDiscussion
+            ? existing?.record.previousPollUris
+            : undefined,
           pinned,
           sortOrder: existing?.record.sortOrder,
         },
@@ -377,6 +380,11 @@ function WikiEditor({
         <TextField.LabelText>
           <Trans>Content</Trans>
         </TextField.LabelText>
+        {kind === 'megathread' && pinned ? (
+          <Text style={[a.mb_sm, t.atoms.text_contrast_medium]}>
+            <Trans>Paste an atmo.rsvp event link to add an RSVP card.</Trans>
+          </Text>
+        ) : null}
         <TextField.Root>
           <TextField.Input
             label={_(msg`Content`)}

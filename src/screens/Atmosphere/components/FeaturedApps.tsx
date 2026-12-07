@@ -1,12 +1,20 @@
 import {View} from 'react-native'
-import {Trans} from '@lingui/react/macro'
+import {Trans, useLingui} from '@lingui/react/macro'
 
 import {type AtmosphereAppCardData} from '#/screens/Atmosphere/data/exploreData'
 import {atoms as a} from '#/alf'
+import {Button, ButtonText} from '#/components/Button'
 import {Text} from '#/components/Typography'
 import {AppCard} from './AppCard'
 
-export function FeaturedApps({apps}: {apps: AtmosphereAppCardData[]}) {
+export function FeaturedApps({
+  apps,
+  onPressSeeMore,
+}: {
+  apps: AtmosphereAppCardData[]
+  onPressSeeMore?: () => void
+}) {
+  const {t: l} = useLingui()
   if (!apps.length) return null
 
   return (
@@ -19,6 +27,13 @@ export function FeaturedApps({apps}: {apps: AtmosphereAppCardData[]}) {
           <AppCard key={app.id} app={app} />
         ))}
       </View>
+      {onPressSeeMore ? (
+        <Button label={l`See more apps`} onPress={onPressSeeMore}>
+          <ButtonText>
+            <Trans>See more apps</Trans>
+          </ButtonText>
+        </Button>
+      ) : null}
     </View>
   )
 }

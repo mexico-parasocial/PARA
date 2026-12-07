@@ -1,9 +1,11 @@
+import {lexEquals, lexToJson} from '@atproto/lex'
 import {
   useInfiniteQuery,
   useMutation,
   useQueryClient,
 } from '@tanstack/react-query'
 
+import {until} from '#/lib/async/until'
 import {isNetworkError} from '#/lib/strings/errors'
 import {matchXrpcError} from '#/lib/xrpc-error'
 import {useAppviewClient, useChatClient} from '#/state/session'
@@ -115,6 +117,7 @@ export function useSaveDraftMutation() {
       existingDraftId?: string
     }): Promise<{
       draftId: string
+      draft: app.bsky.draft.defs.Draft
       localRefPaths: Map<string, string>
       originalLocalRefs: Set<string> | undefined
     }> => {
@@ -161,12 +164,13 @@ export function useSaveDraftMutation() {
       // Return data needed for onSuccess
       return {
         draftId,
+        draft,
         localRefPaths,
         originalLocalRefs: composerState.originalLocalRefs,
       }
     },
     onSuccess: async (
-      {draftId, localRefPaths, originalLocalRefs},
+      {draftId, draft, localRefPaths, originalLocalRefs},
       {composerState},
     ) => {
       // 2. LOCAL STORAGE ONLY AFTER NETWORK SUCCEEDS
@@ -199,6 +203,22 @@ export function useSaveDraftMutation() {
       }
 
       await saveDraftMetadata(draftId, composerState.thread.posts)
+      // A successful write may take a moment to appear in the drafts index.
+      const expectedDraft = lexToJson(draft)
+      const observed = await until(
+        5,
+        1000,
+        data =>
+          data?.drafts.some(
+            view =>
+              view.id === draftId &&
+              lexEquals(lexToJson(view.draft), expectedDraft),
+          ) ?? false,
+        () => client.call(app.bsky.draft.getDrafts, {limit: 100}),
+      )
+      if (!observed) {
+        logger.warn('Saved draft not yet visible in drafts list', {draftId})
+      }
       await queryClient.invalidateQueries({queryKey: DRAFTS_QUERY_KEY})
     },
     onError: error => {

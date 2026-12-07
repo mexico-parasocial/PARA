@@ -31,11 +31,14 @@ import {
   getCabildeoAlignedParty,
   getVoteBreakdownByParty,
 } from '#/lib/cabildeo-party-alignment'
+import {PARTY_COMPASS_PROFILE_BY_ID} from '#/lib/compass/party-distributions'
 import {findMexicanState} from '#/lib/constants/mexico'
 import {PressableScale} from '#/lib/custom-animations/PressableScale'
 import {type PlatformNavigationProp as NavigationProp} from '#/lib/routes/types'
+import * as persisted from '#/state/persisted'
 import {useCivicHomeState} from '#/state/preferences'
 import {useCabildeosQuery} from '#/state/queries/cabildeo'
+import {usePoliticalAffiliation} from '#/state/shell/political-affiliation'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
@@ -262,6 +265,7 @@ function FilterChip({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{selected: active}}
+      aria-pressed={active}
       onPress={onPress}
       style={[
         styles.filterChip,
@@ -531,10 +535,19 @@ function LobbyingSection({
     useState<ResolutionFilter>('all')
   const [partyVisibility, setPartyVisibility] =
     useState<LobbyingVisibility>('public')
-  const [selectedPartyId, setSelectedPartyId] = useState<string | undefined>()
+  const [selectedPartyId, setSelectedPartyId] = useState(() =>
+    persisted.get('cabildeosPartyFilter'),
+  )
+  const {affiliations} = usePoliticalAffiliation()
+  const savedParty = affiliations.find(item => item.type === 'party')
 
   const {data: cabildeos = []} = useCabildeosQuery()
   const civicHomeState = useCivicHomeState()
+
+  useEffect(
+    () => persisted.onUpdate('cabildeosPartyFilter', setSelectedPartyId),
+    [],
+  )
 
   const resolutionOptions: Array<{key: ResolutionFilter; label: string}> = [
     {key: 'all', label: _(msg`All stages`)},
@@ -622,6 +635,12 @@ function LobbyingSection({
 
   const partyOptions = useMemo(() => {
     const counts = new Map<string, {party: AlignedParty; count: number}>()
+    for (const id of [selectedPartyId, savedParty?.id]) {
+      const party = PARTY_COMPASS_PROFILE_BY_ID[id ?? '']
+      if (party) {
+        counts.set(party.id, {party, count: 0})
+      }
+    }
     for (const c of regionScoped) {
       const party = getCabildeoAlignedParty(c)
       const existing = counts.get(party.id)
@@ -633,10 +652,12 @@ function LobbyingSection({
     return Array.from(counts.values()).sort(
       (a, b) => b.count - a.count || a.party.name.localeCompare(b.party.name),
     )
-  }, [regionScoped])
+  }, [regionScoped, savedParty?.id, selectedPartyId])
 
   const viewerParty =
-    getVoteBreakdownByParty(regionScoped)[0]?.party || partyOptions[0]?.party
+    partyOptions.find(item => item.party.id === savedParty?.id)?.party ??
+    getVoteBreakdownByParty(regionScoped)[0]?.party ??
+    partyOptions[0]?.party
   const selectedParty =
     partyOptions.find(item => item.party.id === selectedPartyId)?.party ||
     viewerParty
@@ -863,13 +884,6 @@ function LobbyingSection({
             <Text style={[styles.partyDeskTitle, t.atoms.text]}>
               {selectedParty?.name || _(msg`Choose a party`)}
             </Text>
-            <Text
-              style={[styles.partyDeskSubtitle, t.atoms.text_contrast_medium]}>
-              <Trans>
-                Compare what your political family is carrying publicly with
-                what needs internal work.
-              </Trans>
-            </Text>
           </View>
           {selectedParty ? (
             <View
@@ -890,7 +904,10 @@ function LobbyingSection({
               key={party.id}
               label={`${party.name} · ${count}`}
               active={selectedParty?.id === party.id}
-              onPress={() => setSelectedPartyId(party.id)}
+              onPress={() => {
+                setSelectedPartyId(party.id)
+                void persisted.write('cabildeosPartyFilter', party.id)
+              }}
             />
           ))}
         </ScrollView>
@@ -932,7 +949,7 @@ function LobbyingSection({
 // ═══ Main Screen ═══════════════════════════════════════════════════════════════
 // ═══════════════════════════════════════════════════════════════════════════════
 
-export function CabildeosScreen() {
+export function CabildeosScreen({embedded = false}: {embedded?: boolean} = {}) {
   const t = useTheme()
   const {i18n} = useLingui()
   const navigation = useNavigation<NavigationProp>()
@@ -970,46 +987,54 @@ export function CabildeosScreen() {
     navigation.navigate('CreateCabildeo')
   }, [navigation])
 
+  const Container = embedded ? View : Layout.Screen
+  const Center = embedded ? View : Layout.Center
   return (
-    <Layout.Screen>
-      <Layout.Header.Outer noBottomBorder>
-        <Layout.Header.BackButton />
-        <Layout.Header.Content>
-          <Layout.Header.TitleText>
-            <Trans>Cabildeos</Trans>
-          </Layout.Header.TitleText>
-        </Layout.Header.Content>
-        <Layout.Header.Slot />
-      </Layout.Header.Outer>
+    <Container style={a.flex_1}>
+      {!embedded ? (
+        <Layout.Header.Outer noBottomBorder>
+          <Layout.Header.BackButton />
+          <Layout.Header.Content>
+            <Layout.Header.TitleText>
+              <Trans>Cabildeos</Trans>
+            </Layout.Header.TitleText>
+          </Layout.Header.Content>
+          <Layout.Header.Slot />
+        </Layout.Header.Outer>
+      ) : null}
 
-      <Layout.Center style={a.flex_1}>
+      <Center style={a.flex_1}>
         <ScrollView
           style={a.flex_1}
           contentContainerStyle={styles.scrollContent}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }>
-          <View style={[a.px_lg, a.pt_lg, a.align_start]}>
-            <Button
-              label={i18n._(msg`Back to social activities`)}
-              onPress={() =>
-                navigation.navigate('CommunityDirectory', {category: 'social'})
-              }
-              size="small"
-              variant="ghost"
-              color="secondary">
-              <ButtonText>
-                <Trans>Community activities / Social</Trans>
-              </ButtonText>
-            </Button>
-          </View>
+          {!embedded ? (
+            <View style={[a.px_lg, a.pt_lg, a.align_start]}>
+              <Button
+                label={i18n._(msg`Back to social activities`)}
+                onPress={() =>
+                  navigation.navigate('CommunityDirectory', {
+                    category: 'social',
+                  })
+                }
+                size="small"
+                variant="ghost"
+                color="secondary">
+                <ButtonText>
+                  <Trans>Community activities / Social</Trans>
+                </ButtonText>
+              </Button>
+            </View>
+          ) : null}
           <LobbyingSection
             onPressItem={handlePressLobbyingItem}
             onPressSeeAll={handlePressLobbyingList}
             onPressRegionalSeeAll={handlePressRegionalLobbying}
           />
         </ScrollView>
-      </Layout.Center>
+      </Center>
 
       {/* FAB — Create Cabildeo */}
       <PressableScale
@@ -1023,7 +1048,7 @@ export function CabildeosScreen() {
         style={[styles.fab, {backgroundColor: t.palette.primary_500}]}>
         <PlusIcon fill={t.palette.white} size="lg" />
       </PressableScale>
-    </Layout.Screen>
+    </Container>
   )
 }
 
@@ -1341,12 +1366,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '900',
     marginTop: 2,
-  },
-  partyDeskSubtitle: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: '500',
-    marginTop: 4,
   },
   partyColorSwatch: {
     width: 28,

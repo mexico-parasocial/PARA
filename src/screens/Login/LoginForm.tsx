@@ -9,6 +9,7 @@ import {openM8Verification} from '#/lib/im8/linking'
 import {useRequestNotificationsPermission} from '#/lib/notifications/notifications'
 import {cleanError, isNetworkError} from '#/lib/strings/errors'
 import {createFullHandle} from '#/lib/strings/handles'
+import {checkAndFormatResetCode} from '#/lib/strings/password'
 import {isBlueskyHostedUrl, toNiceHostingUrl} from '#/lib/strings/url-helpers'
 import {logger} from '#/logger'
 import {useSetHasCheckedForStarterPack} from '#/state/preferences/used-starter-packs'
@@ -122,7 +123,7 @@ export const LoginForm = ({
   const attemptLogin = async (
     service: string,
     fullIdent: string,
-    token = authFactorToken.trim(),
+    token = checkAndFormatResetCode(authFactorToken) || authFactorToken.trim(),
   ) => {
     setIsProcessing(true)
 
@@ -513,9 +514,9 @@ export const LoginForm = ({
               // email confirmation code after switching methods.
               if (value === 'email') setAuthFactorToken('')
             }}>
-            <SegmentedControl.Item value="email" label={l`Email code`}>
+            <SegmentedControl.Item value="email" label={l`Verification code`}>
               <SegmentedControl.ItemText>
-                <Trans>Email code</Trans>
+                <Trans>Verification code</Trans>
               </SegmentedControl.ItemText>
             </SegmentedControl.Item>
             <SegmentedControl.Item value="im8" label={l`iM8`}>
@@ -525,9 +526,11 @@ export const LoginForm = ({
 
           {authFactorMethod === 'email' ? (
             <>
-              <TextField.LabelText style={[a.mt_md]}>
-                <Trans>2FA Confirmation</Trans>
-              </TextField.LabelText>
+              <View style={a.mt_md}>
+                <TextField.LabelText>
+                  <Trans>2FA Confirmation</Trans>
+                </TextField.LabelText>
+              </View>
               <TokenField
                 testID="loginAuthFactorTokenInput"
                 autoFocus
@@ -542,11 +545,11 @@ export const LoginForm = ({
                 onSubmitEditing={() => void onPressNext()}
                 editable={!isProcessing}
                 isInvalid={errorField === '2fa'}
-                accessibilityHint={l`Input the code which has been emailed to you`}
+                accessibilityHint={l`Enter the code from your email or authenticator app`}
               />
               <Text style={[a.text_sm, t.atoms.text_contrast_medium, a.mt_sm]}>
                 <Trans>
-                  Check your email for a sign in code and enter it here.
+                  Enter the sign in code from your email or authenticator app.
                 </Trans>
               </Text>
             </>

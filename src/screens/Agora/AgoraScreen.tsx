@@ -1,162 +1,130 @@
-import {useCallback} from 'react'
-import {ScrollView, StyleSheet, View} from 'react-native'
-import {msg} from '@lingui/core/macro'
-import {useLingui} from '@lingui/react'
-import {Trans} from '@lingui/react/macro'
-import {useNavigation} from '@react-navigation/native'
+import {useState} from 'react'
+import {ScrollView, View} from 'react-native'
+import Animated, {useAnimatedStyle} from 'react-native-reanimated'
+import {Trans, useLingui} from '@lingui/react/macro'
 
-import {PressableScale} from '#/lib/custom-animations/PressableScale'
-import {type PlatformNavigationProp as NavigationProp} from '#/lib/routes/types'
-import {atoms as a, useTheme} from '#/alf'
+import {useShellLayout} from '#/state/shell/shell-layout'
+import {PressableWithHover} from '#/view/com/util/PressableWithHover'
+import {atoms as a, useTheme, web} from '#/alf'
 import {Button, ButtonIcon} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
-import {CheckThick_Stroke2_Corner0_Rounded as CheckIcon} from '#/components/icons/Check'
 import {CircleQuestion_Stroke2_Corner2_Rounded as QuestionIcon} from '#/components/icons/Circle'
-import {CommunityIcon_Stroke as Community} from '#/components/icons/Community'
 import {Tree_Stroke2_Corner0_Rounded as TreeIcon} from '#/components/icons/Tree'
 import * as Layout from '#/components/Layout'
+import {Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
-import {HowItWorksSheet} from './components'
-import {OfficialThreads} from './components/OfficialThreads'
-
-/** Community activity explorer entry */
-function CommunityActivitiesCard({onPress}: {onPress: () => void}) {
-  const t = useTheme()
-  return (
-    <PressableScale
-      onPress={onPress}
-      targetScale={0.98}
-      style={[
-        styles.featureCard,
-        t.atoms.bg,
-        {borderColor: t.atoms.border_contrast_low.borderColor},
-      ]}>
-      <View style={styles.featureCardHeader}>
-        <View
-          style={[
-            styles.featureIconWrap,
-            {backgroundColor: t.palette.primary_100},
-          ]}>
-          <CheckIcon size="md" style={{color: t.palette.primary_600}} />
-        </View>
-        <View style={a.flex_1}>
-          <Text style={[styles.featureCardTitle, t.atoms.text]}>
-            <Trans>Community Activities</Trans>
-          </Text>
-          <Text
-            style={[styles.featureCardSubtitle, t.atoms.text_contrast_medium]}>
-            <Trans>
-              Explore social events, cabildeos and public financial activity
-            </Trans>
-          </Text>
-        </View>
-        <Text style={[styles.featureCardArrow, t.atoms.text_contrast_medium]}>
-          →
-        </Text>
-      </View>
-    </PressableScale>
-  )
-}
-
-/** Your Community Civic Tree card - direct access to your primary community tree */
-function YourCommunityCivicTreeCard({onPress}: {onPress: () => void}) {
-  const t = useTheme()
-  return (
-    <PressableScale
-      onPress={onPress}
-      targetScale={0.98}
-      style={[
-        styles.featureCard,
-        t.atoms.bg,
-        {borderColor: t.atoms.border_contrast_low.borderColor},
-      ]}>
-      <View style={styles.featureCardHeader}>
-        <View
-          style={[
-            styles.featureIconWrap,
-            {backgroundColor: t.palette.primary_100},
-          ]}>
-          <TreeIcon size="md" style={{color: t.palette.primary_600}} />
-        </View>
-        <View style={a.flex_1}>
-          <Text style={[styles.featureCardTitle, t.atoms.text]}>
-            <Trans>Your Community Civic Tree</Trans>
-          </Text>
-          <Text
-            style={[styles.featureCardSubtitle, t.atoms.text_contrast_medium]}>
-            <Trans>
-              Your community's proposals, evidence, votes, and arguments
-            </Trans>
-          </Text>
-        </View>
-        <Text style={[styles.featureCardArrow, t.atoms.text_contrast_medium]}>
-          →
-        </Text>
-      </View>
-    </PressableScale>
-  )
-}
-
-/** Your Communities quick-access card */
-function YourCommunitiesCard({onPress}: {onPress: () => void}) {
-  const t = useTheme()
-  return (
-    <PressableScale
-      onPress={onPress}
-      targetScale={0.98}
-      style={[
-        styles.featureCard,
-        t.atoms.bg,
-        {borderColor: t.atoms.border_contrast_low.borderColor},
-      ]}>
-      <View style={styles.featureCardHeader}>
-        <View
-          style={[
-            styles.featureIconWrap,
-            {backgroundColor: t.palette.positive_100},
-          ]}>
-          <Community size="md" style={{color: t.palette.positive_600}} />
-        </View>
-        <View style={a.flex_1}>
-          <Text style={[styles.featureCardTitle, t.atoms.text]}>
-            <Trans>Your Communities</Trans>
-          </Text>
-          <Text
-            style={[styles.featureCardSubtitle, t.atoms.text_contrast_medium]}>
-            <Trans>Spaces you participate in</Trans>
-          </Text>
-        </View>
-        <Text style={[styles.featureCardArrow, t.atoms.text_contrast_medium]}>
-          →
-        </Text>
-      </View>
-    </PressableScale>
-  )
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// ═══ Main Screen ═══════════════════════════════════════════════════════════════
-// ═══════════════════════════════════════════════════════════════════════════════
+import {CabildeosScreen} from '#/screens/Cabildeos/CabildeosScreen'
+import {MemesScreen} from '#/screens/Dashboard/MemesScreen'
+import {CommunityDirectoryScreen} from '#/screens/Data/CommunityDirectoryScreen'
+import RAQMenuScreen from '#/screens/RAQ/RAQMenu'
+import {HowItWorksSheet} from './components/HowItWorksSheet'
+import {AgoraPinnedEvents, OfficialThreads} from './components/OfficialThreads'
 
 export function AgoraScreen() {
-  const {_} = useLingui()
-  const navigation = useNavigation<NavigationProp>()
-  const howItWorksControl = Dialog.useDialogControl()
+  const {t: l} = useLingui()
+  const t = useTheme()
+  const help = Dialog.useDialogControl()
+  const {footerHeight} = useShellLayout()
+  const panelInsets = useAnimatedStyle(() => ({
+    paddingBottom: footerHeight.get(),
+  }))
+  const scopes = [
+    {id: 'ninth', label: l`Your 9th`},
+    {id: 'region', label: l`Region`},
+    {id: 'party', label: l`Party`},
+  ] as const
+  const sections = [
+    {id: 'official-threads', label: l`Official threads`},
+    {id: 'activities', label: l`Activities`},
+    {id: 'cabildeos', label: l`Cabildeos`},
+    {id: 'memes', label: l`Memes`},
+    {id: 'raqs', label: l`RAQs`},
+  ] as const
 
-  const handlePressCommunities = useCallback(() => {
-    navigation.navigate('MyCommunities')
-  }, [navigation])
+  type Scope = (typeof scopes)[number]['id']
+  type Section = (typeof sections)[number]['id']
+  type Panel = Scope | Exclude<Section, 'official-threads'>
+  const [scope, setScope] = useState<Scope>('ninth')
+  const [section, setSection] = useState<Section>('official-threads')
+  const [visitedPanels, setVisitedPanels] = useState<Panel[]>(['ninth'])
+  const activePanel = section === 'official-threads' ? scope : section
 
-  const handlePressCommunityActivities = useCallback(() => {
-    navigation.navigate('CommunityDirectory')
-  }, [navigation])
+  function visitPanel(panel: Panel) {
+    setVisitedPanels(previous =>
+      previous.includes(panel) ? previous : [...previous, panel],
+    )
+  }
 
-  const handlePressYourCommunityCivicTree = useCallback(() => {
-    navigation.navigate('CommunityCivicTree')
-  }, [navigation])
+  function renderTab(
+    tab: (typeof scopes)[number] | (typeof sections)[number],
+    selected: boolean,
+    onPress: () => void,
+    compact = false,
+  ) {
+    return (
+      <PressableWithHover
+        key={tab.id}
+        testID={`agora-tab-${tab.id}`}
+        nativeID={`agora-tab-${tab.id}`}
+        accessibilityRole="tab"
+        accessibilityState={{selected}}
+        aria-controls={`agora-panel-${tab.id === 'official-threads' ? scope : tab.id}`}
+        onPress={onPress}
+        hoverStyle={t.atoms.bg_contrast_25}
+        style={[
+          a.justify_center,
+          a.align_center,
+          compact
+            ? [a.px_sm, a.rounded_full, {minHeight: 38}]
+            : [a.px_lg, {minHeight: 46, borderBottomWidth: 3}],
+          compact
+            ? selected && t.atoms.bg_contrast_50
+            : {
+                borderBottomColor: selected
+                  ? t.palette.primary_500
+                  : 'transparent',
+              },
+        ]}>
+        <Text
+          style={[
+            compact ? a.text_sm : a.text_md,
+            a.font_semi_bold,
+            selected ? t.atoms.text : t.atoms.text_contrast_medium,
+          ]}>
+          {tab.label}
+        </Text>
+      </PressableWithHover>
+    )
+  }
+
+  const panels: Record<Panel, React.ReactNode> = {
+    ninth: (
+      <ScrollView style={a.flex_1} contentContainerStyle={{paddingBottom: 100}}>
+        <OfficialThreads scope="ninth" />
+      </ScrollView>
+    ),
+    region: (
+      <ScrollView style={a.flex_1} contentContainerStyle={{paddingBottom: 100}}>
+        <OfficialThreads scope="region" />
+      </ScrollView>
+    ),
+    party: (
+      <ScrollView style={a.flex_1} contentContainerStyle={{paddingBottom: 100}}>
+        <OfficialThreads scope="party" />
+      </ScrollView>
+    ),
+    activities: (
+      <CommunityDirectoryScreen embedded header={<AgoraPinnedEvents />} />
+    ),
+    cabildeos: <CabildeosScreen embedded />,
+    memes: <MemesScreen embedded />,
+    raqs: <RAQMenuScreen embedded />,
+  }
 
   return (
-    <Layout.Screen>
+    <Layout.Screen
+      testID="agoraScreen"
+      style={web({height: '100dvh', minHeight: 0, overflow: 'hidden'})}>
       <Layout.Header.Outer noBottomBorder>
         <Layout.Header.BackButton />
         <Layout.Header.Content>
@@ -164,95 +132,94 @@ export function AgoraScreen() {
             <Trans>Ágora</Trans>
           </Layout.Header.TitleText>
         </Layout.Header.Content>
-        <Layout.Header.Slot>
+        <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+          <Link
+            to="/community-civic-tree"
+            label={l`Your Community Civic Tree`}
+            size="small"
+            color="secondary"
+            variant="ghost"
+            shape="round">
+            <ButtonIcon icon={TreeIcon} size="lg" />
+          </Link>
           <Button
-            label={_(msg`How it works`)}
-            onPress={howItWorksControl.open}
+            label={l`How it works`}
+            onPress={help.open}
             size="small"
             variant="ghost"
             color="secondary"
-            shape="round"
-            style={[a.justify_center]}>
+            shape="round">
             <ButtonIcon icon={QuestionIcon} size="lg" />
           </Button>
-        </Layout.Header.Slot>
+        </View>
       </Layout.Header.Outer>
 
-      <Layout.Center style={a.flex_1}>
-        <ScrollView
-          style={a.flex_1}
-          contentContainerStyle={styles.scrollContent}>
-          <View style={styles.sectionWrap}>
-            <OfficialThreads />
-            <View style={styles.featureGrid}>
-              <YourCommunitiesCard onPress={handlePressCommunities} />
-              <CommunityActivitiesCard
-                onPress={handlePressCommunityActivities}
-              />
-              <YourCommunityCivicTreeCard
-                onPress={handlePressYourCommunityCivicTree}
-              />
-            </View>
+      <Layout.Center style={[a.flex_1, {minHeight: 0}]}>
+        <View testID="agoraTabs">
+          <View
+            accessibilityRole="tablist"
+            accessibilityLabel={l`Community scope`}
+            style={[
+              a.flex_row,
+              a.px_sm,
+              a.border_b,
+              t.atoms.border_contrast_low,
+            ]}>
+            {scopes.map(tab =>
+              renderTab(tab, scope === tab.id, () => {
+                setScope(tab.id)
+                setSection('official-threads')
+                visitPanel(tab.id)
+              }),
+            )}
           </View>
-        </ScrollView>
+          <View style={[a.border_b, t.atoms.border_contrast_low]}>
+            <ScrollView
+              accessibilityRole="tablist"
+              accessibilityLabel={l`Ágora sections`}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={[a.pl_md, a.pr_sm, a.py_xs, a.gap_xs]}>
+              {sections.map(tab =>
+                renderTab(
+                  tab,
+                  section === tab.id,
+                  () => {
+                    setSection(tab.id)
+                    visitPanel(tab.id === 'official-threads' ? scope : tab.id)
+                  },
+                  true,
+                ),
+              )}
+            </ScrollView>
+          </View>
+        </View>
+        {/* Keep visited panels mounted so switching tabs preserves scroll and filters. */}
+        {[...scopes, ...sections]
+          .filter(tab => tab.id !== 'official-threads')
+          .map((tab, index) => (
+            <Animated.View
+              key={tab.id}
+              testID={`agoraPanel-${index}`}
+              nativeID={`agora-panel-${tab.id}`}
+              aria-labelledby={`agora-tab-${tab.id}`}
+              role="tabpanel"
+              style={
+                activePanel === tab.id
+                  ? [a.flex_1, {minHeight: 0}, panelInsets]
+                  : a.hidden
+              }>
+              {visitedPanels.includes(tab.id) ? panels[tab.id] : null}
+            </Animated.View>
+          ))}
       </Layout.Center>
 
-      <Dialog.Outer control={howItWorksControl}>
+      <Dialog.Outer control={help}>
         <Dialog.Handle />
-        <Dialog.ScrollableInner label={_(msg`How it works`)}>
-          <HowItWorksSheet onClose={howItWorksControl.close} />
+        <Dialog.ScrollableInner label={l`How it works`}>
+          <HowItWorksSheet onClose={help.close} />
         </Dialog.ScrollableInner>
       </Dialog.Outer>
     </Layout.Screen>
   )
 }
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// ═══ Styles ════════════════════════════════════════════════════════════════════
-// ═══════════════════════════════════════════════════════════════════════════════
-
-const styles = StyleSheet.create({
-  scrollContent: {
-    paddingBottom: 120,
-  },
-  sectionWrap: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-  },
-
-  // ─── Feature Cards ──────────────────────────────────────────────────────────
-  featureGrid: {
-    gap: 10,
-    marginTop: 10,
-  },
-  featureCard: {
-    borderRadius: 14,
-    borderWidth: 1,
-    padding: 14,
-  },
-  featureCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  featureIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  featureCardTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  featureCardSubtitle: {
-    fontSize: 12,
-    fontWeight: '500',
-    marginTop: 2,
-  },
-  featureCardArrow: {
-    fontSize: 18,
-    fontWeight: '400',
-  },
-})

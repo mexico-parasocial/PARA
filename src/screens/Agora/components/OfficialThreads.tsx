@@ -1,11 +1,13 @@
 import {useEffect, useState} from 'react'
 import {View} from 'react-native'
-import {msg} from '@lingui/core/macro'
-import {useLingui} from '@lingui/react'
-import {Trans} from '@lingui/react/macro'
+import {Trans, useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 
+import {findAtmoEventUrl} from '#/lib/api/atmo-events'
+import {MEXICAN_STATES} from '#/lib/constants/mexico'
 import {type PlatformNavigationProp} from '#/lib/routes/types'
+import {postUriToRelativePath} from '#/lib/strings/url-helpers'
+import {useCivicHomeState, useSetCivicHomeState} from '#/state/preferences'
 import {
   type CommunityWikiPageView,
   useCommunityOrganizers,
@@ -18,25 +20,31 @@ import {
 import {useSession} from '#/state/session'
 import {usePoliticalAffiliation} from '#/state/shell/political-affiliation'
 import {atoms as a, useTheme} from '#/alf'
-import {Button, ButtonText} from '#/components/Button'
+import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
+import {ChevronBottom_Stroke2_Corner0_Rounded as ChevronDown} from '#/components/icons/Chevron'
+import {DotGrid3x1_Stroke2_Corner0_Rounded as DotsIcon} from '#/components/icons/DotGrid'
 import {Pin_Stroke2_Corner0_Rounded as PinIcon} from '#/components/icons/Pin'
+import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
-import {H2, Text} from '#/components/Typography'
-import {CommunityPicker} from '#/features/communityCivicTree/components/CommunityPicker'
-import {selectMyCommunityBoards} from '../../Communities/myCommunitySelection'
+import * as Menu from '#/components/Menu'
+import {H2, H3, Text} from '#/components/Typography'
+import {selectAgoraCommunities} from '../communityScope'
+import {isOfficialThread} from '../voteQueue'
+import {AwaitingVotes} from './AwaitingVotes'
+import {OfficialThreadEvent} from './OfficialThreadEvent'
 import {OfficialThreadPollDialog} from './OfficialThreadPollDialog'
 import {OfficialThreadPollSummary} from './OfficialThreadPollSummary'
-import {useOfficialThreadVotingQueue} from './useOfficialThreadVotingQueue'
+import {PinnedEvents} from './PinnedEvents'
+import {useAwaitingVotes} from './useAwaitingVotes'
 
-export function OfficialThreads() {
-  const t = useTheme()
-  const {_} = useLingui()
-  const navigation = useNavigation<PlatformNavigationProp>()
+function useAgoraCommunities() {
   const {currentAccount} = useSession()
   const {affiliations, isLoading: affiliationsLoading} =
     usePoliticalAffiliation()
-  const [selection, setSelection] = useState<{did?: string; uri: string}>()
+  const civicHome = useCivicHomeState()
+  const ninth = affiliations.find(item => item.type === 'ninth')
+  const party = affiliations.find(item => item.type === 'party')
   const {
     data,
     isLoading,
@@ -53,80 +61,201 @@ export function OfficialThreads() {
     }
   }, [currentAccount, hasNextPage, isFetching, isError, fetchNextPage])
 
-  const boards = data?.pages.flatMap(page => page.boards) ?? []
-  const myBoards = new Map(
-    selectMyCommunityBoards(boards, affiliations).map(board => [
-      board.uri,
-      board,
-    ]),
+  const {ninthBoard, partyBoard, regionBoards} = selectAgoraCommunities(
+    data?.pages.flatMap(page => page.boards) ?? [],
+    affiliations,
+    civicHome,
   )
-  for (const board of boards) {
-    if (
-      board.viewerMembershipState === 'active' ||
-      board.creatorDid === currentAccount?.did
-    ) {
-      myBoards.set(board.uri, board)
-    }
+  const loadingBoards = isLoading || hasNextPage
+  return {
+    currentAccount,
+    affiliationsLoading,
+    civicHome,
+    ninth,
+    ninthBoard,
+    party,
+    partyBoard,
+    regionBoards,
+    loadingBoards,
+    isError,
+    retry: () => void (hasNextPage ? fetchNextPage() : refetch()),
   }
-  const communities = [...myBoards.values()]
-  const community =
-    (selection?.did === currentAccount?.did && selection
-      ? myBoards.get(selection.uri)
-      : undefined) ?? communities[0]
+}
+
+export function AgoraPinnedEvents() {
+  const {currentAccount, ninthBoard, partyBoard, regionBoards} =
+    useAgoraCommunities()
+  if (!currentAccount) return null
+  return (
+    <PinnedEvents
+      communities={[ninthBoard, partyBoard, ...regionBoards].filter(
+        (board): board is CommunityBoardView => Boolean(board),
+      )}
+    />
+  )
+}
+
+export function OfficialThreads({
+  scope,
+}: {
+  scope: 'ninth' | 'region' | 'party'
+}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const {
+    currentAccount,
+    affiliationsLoading,
+    civicHome,
+    ninth,
+    ninthBoard,
+    party,
+    partyBoard,
+    regionBoards,
+    loadingBoards,
+    isError,
+    retry,
+  } = useAgoraCommunities()
+  const affiliationBoard = scope === 'party' ? partyBoard : ninthBoard
+  const communities =
+    scope === 'region'
+      ? regionBoards
+      : affiliationBoard
+        ? [affiliationBoard]
+        : []
+  const selectedName =
+    scope === 'region'
+      ? civicHome
+      : scope === 'party'
+        ? party?.name
+        : ninth?.name
+  const chooseAffiliationLabel =
+    scope === 'party' ? l`Choose your party` : l`Choose your 9th`
+  const awaitingVotes = useAwaitingVotes(communities)
+  const awaitingPollUris = new Set(awaitingVotes.map(vote => vote.pollUri))
+
+  if (!currentAccount) {
+    return (
+      <Text style={[a.p_lg, t.atoms.text_contrast_medium]}>
+        <Trans>Sign in to see your official threads.</Trans>
+      </Text>
+    )
+  }
+  if (isError) {
+    return (
+      <View style={a.p_lg}>
+        <Retry message={l`Could not load your communities.`} onPress={retry} />
+      </View>
+    )
+  }
 
   return (
-    <View style={a.gap_md}>
-      <View style={a.gap_xs}>
-        <H2 style={[a.text_2xl, a.font_bold]}>
-          <Trans>Official threads</Trans>
-        </H2>
-        <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
-          <Trans>Discussions pinned by your community’s organizers.</Trans>
-        </Text>
-      </View>
-      {!currentAccount ? (
-        <Text style={t.atoms.text_contrast_medium}>
-          <Trans>Sign in to see your communities’ official threads.</Trans>
-        </Text>
-      ) : isError ? (
-        <Retry
-          message={_(msg`Could not load your communities.`)}
-          onPress={() => void (hasNextPage ? fetchNextPage() : refetch())}
-        />
-      ) : isLoading || affiliationsLoading || hasNextPage ? (
-        <Loader />
-      ) : community ? (
-        <>
-          <CommunityPicker
-            boards={communities}
-            selectedUri={community.uri}
-            onSelect={uri => setSelection({did: currentAccount.did, uri})}
+    <View>
+      {scope === 'region' ? (
+        <View style={[a.px_lg, a.py_md, a.align_start]}>
+          <CivicHomePicker civicHome={civicHome} />
+        </View>
+      ) : null}
+      {awaitingVotes.length ? (
+        <View style={a.p_md}>
+          <AwaitingVotes votes={awaitingVotes} />
+        </View>
+      ) : null}
+      {(scope !== 'region' && affiliationsLoading) ||
+      (!communities.length && loadingBoards && selectedName) ? (
+        <View style={a.p_lg}>
+          <Loader />
+        </View>
+      ) : communities.length ? (
+        communities.map(community => (
+          <ThreadList
+            key={community.uri}
+            community={community}
+            awaitingPollUris={awaitingPollUris}
           />
-          <ThreadList key={community.uri} community={community} />
-        </>
+        ))
       ) : (
-        <View style={[a.gap_sm, a.align_start]}>
+        <View style={[a.p_lg, a.gap_md, a.align_start]}>
           <Text style={t.atoms.text_contrast_medium}>
-            <Trans>Join a community to see its official threads here.</Trans>
+            {selectedName ? (
+              <Trans>
+                No official threads are available for {selectedName} yet.
+              </Trans>
+            ) : scope === 'region' ? (
+              <Trans>Choose your civic home to see its official threads.</Trans>
+            ) : scope === 'party' ? (
+              <Trans>Choose your party to see its official threads.</Trans>
+            ) : (
+              <Trans>Choose your 9th to see its official threads.</Trans>
+            )}
           </Text>
-          <Button
-            label={_(msg`Explore communities`)}
-            size="small"
-            color="secondary"
-            onPress={() => navigation.navigate('CommunityDirectory')}>
-            <ButtonText>
-              <Trans>Explore communities</Trans>
-            </ButtonText>
-          </Button>
+          {!selectedName && scope !== 'region' ? (
+            <Link
+              to="/my-affiliations"
+              label={chooseAffiliationLabel}
+              size="small"
+              color="secondary">
+              <ButtonText>{chooseAffiliationLabel}</ButtonText>
+            </Link>
+          ) : null}
         </View>
       )}
     </View>
   )
 }
 
-function ThreadList({community}: {community: CommunityBoardView}) {
+function CivicHomePicker({civicHome}: {civicHome?: string}) {
+  const {t: l} = useLingui()
   const t = useTheme()
-  const {_, i18n} = useLingui()
+  const control = Dialog.useDialogControl()
+  const setCivicHome = useSetCivicHomeState()
+  const label = civicHome
+    ? l`Change region from ${civicHome}`
+    : l`Choose region`
+  return (
+    <>
+      <Button
+        label={label}
+        size="small"
+        color="secondary"
+        onPress={control.open}>
+        <ButtonText>{civicHome ?? l`Choose region`}</ButtonText>
+        <ChevronDown size="xs" style={t.atoms.text_contrast_medium} />
+      </Button>
+      <Dialog.Outer control={control}>
+        <Dialog.Handle />
+        <Dialog.ScrollableInner label={l`Choose region`}>
+          <H2 style={a.mb_md}>
+            <Trans>Choose region</Trans>
+          </H2>
+          <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
+            {MEXICAN_STATES.filter(state => state !== 'All').map(state => (
+              <Button
+                key={state}
+                label={state}
+                size="small"
+                color={state === civicHome ? 'primary' : 'secondary'}
+                accessibilityState={{selected: state === civicHome}}
+                onPress={() => control.close(() => setCivicHome(state))}>
+                <ButtonText>{state}</ButtonText>
+              </Button>
+            ))}
+          </View>
+        </Dialog.ScrollableInner>
+      </Dialog.Outer>
+    </>
+  )
+}
+
+function ThreadList({
+  community,
+  awaitingPollUris,
+}: {
+  community: CommunityBoardView
+  /** Polls the viewer can still vote in; their cards lead with Vote. */
+  awaitingPollUris: Set<string>
+}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
   const navigation = useNavigation<PlatformNavigationProp>()
   const params = {
     communityUri: community.uri,
@@ -143,45 +272,25 @@ function ThreadList({community}: {community: CommunityBoardView}) {
   const [publishedPolls, setPublishedPolls] = useState<Record<string, string>>(
     {},
   )
-  const threads = (pages.data ?? []).flatMap(page => {
-    const {record} = page
-    if (record.kind !== 'megathread' || !record.pinned || !record.threadUri) {
-      return []
-    }
-    return [page]
-  })
-
-  const [needsVote, setNeedsVote] = useState(false)
-  const {queue, checking, unknown} = useOfficialThreadVotingQueue(
-    threads,
-    needsVote,
-    community.viewerMembershipState === 'active',
-  )
-  const visible = needsVote ? queue : threads
+  const threads = (pages.data ?? []).filter(isOfficialThread)
 
   return (
-    <View
-      style={[
-        a.border,
-        a.rounded_md,
-        a.overflow_hidden,
-        t.atoms.border_contrast_low,
-      ]}>
+    <View>
       <View
         style={[
           a.flex_row,
           a.align_center,
           a.justify_between,
           a.gap_sm,
-          a.p_md,
-          t.atoms.bg_contrast_25,
+          a.px_lg,
+          a.py_md,
         ]}>
-        <Text style={[a.flex_1, a.font_semi_bold]} emoji>
+        <H3 style={[a.flex_1, a.text_md, a.font_semi_bold]} emoji>
           {community.name}
-        </Text>
+        </H3>
         {canOrganize ? (
           <Button
-            label={_(msg`Pin a discussion`)}
+            label={l`Pin a discussion`}
             size="small"
             color="primary_subtle"
             onPress={() =>
@@ -197,139 +306,150 @@ function ThreadList({community}: {community: CommunityBoardView}) {
           </Button>
         ) : null}
       </View>
-      <View style={[a.flex_row, a.gap_sm, a.p_md]}>
-        <Button
-          label={_(msg`All threads`)}
-          size="small"
-          color={needsVote ? 'secondary' : 'primary_subtle'}
-          onPress={() => setNeedsVote(false)}>
-          <ButtonText>
-            <Trans>All threads</Trans>
-          </ButtonText>
-        </Button>
-        <Button
-          label={_(msg`Needs your vote`)}
-          size="small"
-          color={needsVote ? 'primary_subtle' : 'secondary'}
-          onPress={() => setNeedsVote(true)}>
-          <ButtonText>
-            <Trans>Needs your vote</Trans>
-          </ButtonText>
-        </Button>
-      </View>
-      {needsVote && unknown ? (
-        <Text style={a.p_md}>
-          <Trans>Eligibility could not be confirmed for some polls.</Trans>
-        </Text>
-      ) : null}
-      {pages.isLoading || (needsVote && checking && !visible.length) ? (
+      {pages.isLoading ? (
         <View style={[a.p_lg, a.align_center]}>
           <Loader />
         </View>
       ) : pages.isError ? (
         <View style={a.p_lg}>
           <Retry
-            message={_(msg`Could not load official threads.`)}
+            message={l`Could not load official threads.`}
             onPress={() => void pages.refetch()}
           />
         </View>
-      ) : visible.length === 0 ? (
+      ) : threads.length === 0 ? (
         <Text style={[a.p_lg, t.atoms.text_contrast_medium]}>
-          {needsVote ? (
-            <Trans>No polls awaiting your vote.</Trans>
-          ) : (
-            <Trans>No discussions have been pinned here yet.</Trans>
-          )}
+          <Trans>No discussions have been pinned here yet.</Trans>
         </Text>
       ) : (
-        visible.map(page => {
+        threads.map(page => {
           const {uri, record} = page
           const pollUri = record.pollUri ?? publishedPolls[record.slug]
+          const awaitingVote = Boolean(pollUri && awaitingPollUris.has(pollUri))
+          const discussionPath =
+            record.threadUri && postUriToRelativePath(record.threadUri)
+          const eventUrl = findAtmoEventUrl(record.body)
+          const context = (
+            eventUrl ? record.body.replace(eventUrl, '') : record.body
+          ).trim()
           return (
-            <View key={uri} style={[a.border_t, t.atoms.border_contrast_low]}>
-              <View style={[a.flex_row, a.align_center]}>
-                <Button
-                  onPress={() =>
-                    navigation.navigate('CommunityWikiPage', {
-                      ...params,
-                      slug: record.slug,
-                      agoraThread: true,
-                    })
-                  }
-                  label={record.title}
-                  shape="rectangular"
-                  variant="ghost"
-                  style={[
-                    a.flex_1,
-                    a.flex_row,
-                    a.align_start,
-                    a.gap_md,
-                    a.p_md,
-                  ]}>
-                  <PinIcon size="md" style={t.atoms.text_contrast_medium} />
-                  <View style={[a.flex_1, a.gap_xs]}>
-                    <Text
-                      style={[a.text_md, a.font_semi_bold]}
-                      numberOfLines={2}
-                      emoji>
+            <View
+              key={uri}
+              style={[
+                a.border_t,
+                a.overflow_hidden,
+                t.atoms.border_contrast_low,
+              ]}>
+              <View style={[a.p_lg, a.gap_md]}>
+                <View style={[a.flex_row, a.align_center, a.gap_sm]}>
+                  <Button
+                    onPress={() =>
+                      navigation.navigate('AgoraThread', {
+                        ...params,
+                        slug: record.slug,
+                      })
+                    }
+                    label={record.title}
+                    shape="rectangular"
+                    variant="ghost"
+                    style={[
+                      a.flex_1,
+                      a.flex_row,
+                      a.align_center,
+                      a.gap_sm,
+                      a.p_0,
+                    ]}>
+                    <PinIcon size="sm" style={t.atoms.text_contrast_medium} />
+                    <H3 style={[a.flex_1, a.text_lg, a.font_semi_bold]} emoji>
                       {record.title}
-                    </Text>
-                    {record.body.trim() ? (
-                      <Text
-                        style={t.atoms.text_contrast_medium}
-                        numberOfLines={2}
-                        emoji>
-                        {record.body}
-                      </Text>
+                    </H3>
+                  </Button>
+                  {canOrganize ? (
+                    <Menu.Root>
+                      <Menu.Trigger
+                        label={l`Organizer actions for ${record.title}`}>
+                        {({props}) => (
+                          <Button
+                            {...props}
+                            label={props.accessibilityLabel}
+                            size="small"
+                            color="secondary"
+                            shape="round"
+                            variant="ghost">
+                            <ButtonIcon icon={DotsIcon} size="md" />
+                          </Button>
+                        )}
+                      </Menu.Trigger>
+                      <Menu.Outer>
+                        <Menu.Group>
+                          {pollUri ? null : (
+                            <Menu.Item
+                              label={l`Add a poll`}
+                              onPress={() => setPollPage(page)}>
+                              <Menu.ItemText>
+                                <Trans>Add a poll</Trans>
+                              </Menu.ItemText>
+                            </Menu.Item>
+                          )}
+                          <Menu.Item
+                            label={l`Manage pin`}
+                            onPress={() =>
+                              navigation.navigate('CommunityWikiPage', {
+                                ...params,
+                                slug: record.slug,
+                              })
+                            }>
+                            <Menu.ItemText>
+                              <Trans>Manage pin</Trans>
+                            </Menu.ItemText>
+                          </Menu.Item>
+                        </Menu.Group>
+                      </Menu.Outer>
+                    </Menu.Root>
+                  ) : null}
+                </View>
+                {context ? (
+                  <Text
+                    emoji
+                    numberOfLines={4}
+                    style={[a.text_md, a.leading_snug]}>
+                    {context}
+                  </Text>
+                ) : null}
+                <OfficialThreadEvent uri={eventUrl} />
+                {discussionPath || pollUri ? (
+                  <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
+                    {discussionPath ? (
+                      <Link
+                        to={discussionPath}
+                        label={l`Open discussion and replies`}
+                        size="small"
+                        color="secondary">
+                        <ButtonText>
+                          <Trans>Open discussion</Trans>
+                        </ButtonText>
+                      </Link>
                     ) : null}
-                    <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
-                      <Trans>Pinned</Trans> ·{' '}
-                      {i18n.date(new Date(record.updatedAt), {
-                        dateStyle: 'medium',
-                      })}
-                    </Text>
-                  </View>
-                </Button>
-                {canOrganize || pollUri ? (
-                  <View style={[a.pr_md, a.gap_xs]}>
                     {pollUri ? (
                       <Button
-                        label={_(msg`Open poll`)}
-                        size="tiny"
-                        color="primary_subtle"
+                        label={
+                          awaitingVote
+                            ? l`Vote on ${record.title}`
+                            : l`Open poll`
+                        }
+                        size="small"
+                        color={awaitingVote ? 'primary' : 'primary_subtle'}
                         onPress={() =>
                           navigation.navigate('CabildeoDetail', {
                             cabildeoUri: pollUri,
                           })
                         }>
                         <ButtonText>
-                          <Trans>Open poll</Trans>
-                        </ButtonText>
-                      </Button>
-                    ) : canOrganize ? (
-                      <Button
-                        label={_(msg`Add a poll`)}
-                        size="tiny"
-                        color="primary_subtle"
-                        onPress={() => setPollPage(page)}>
-                        <ButtonText>
-                          <Trans>Add a poll</Trans>
-                        </ButtonText>
-                      </Button>
-                    ) : null}
-                    {canOrganize ? (
-                      <Button
-                        label={_(msg`Manage pin: ${record.title}`)}
-                        size="tiny"
-                        color="secondary"
-                        onPress={() =>
-                          navigation.navigate('CommunityWikiPage', {
-                            ...params,
-                            slug: record.slug,
-                          })
-                        }>
-                        <ButtonText>
-                          <Trans>Manage</Trans>
+                          {awaitingVote ? (
+                            <Trans>Vote</Trans>
+                          ) : (
+                            <Trans>Open poll</Trans>
+                          )}
                         </ButtonText>
                       </Button>
                     ) : null}
@@ -354,7 +474,6 @@ function ThreadList({community}: {community: CommunityBoardView}) {
           key={pollPage.uri}
           control={pollControl}
           page={pollPage}
-          communityName={community.name}
           onClose={() => setPollPage(undefined)}
           onPublished={pollUri =>
             setPublishedPolls(previous => ({
@@ -369,15 +488,11 @@ function ThreadList({community}: {community: CommunityBoardView}) {
 }
 
 function Retry({message, onPress}: {message: string; onPress: () => void}) {
-  const {_} = useLingui()
+  const {t: l} = useLingui()
   return (
     <View style={[a.gap_sm, a.align_start]}>
       <Text>{message}</Text>
-      <Button
-        label={_(msg`Retry`)}
-        size="small"
-        color="secondary"
-        onPress={onPress}>
+      <Button label={l`Retry`} size="small" color="secondary" onPress={onPress}>
         <ButtonText>
           <Trans>Retry</Trans>
         </ButtonText>

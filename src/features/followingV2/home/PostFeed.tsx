@@ -32,7 +32,7 @@ import {cleanError, isNetworkError} from '#/lib/strings/errors'
 import {logger} from '#/logger'
 import {usePostAuthorShadowFilter} from '#/state/cache/profile-shadow'
 import {listenPostCreated} from '#/state/events'
-import {useFeedFeedbackContext} from '#/state/feed-feedback'
+import {useFeedFeedbackContext} from '#/features/feedFeedback'
 import {useTrendingSettings} from '#/state/preferences/trending'
 import {STALE} from '#/state/queries'
 import {truncateAndInvalidate} from '#/state/queries/util'
@@ -640,7 +640,8 @@ let PostFeed = ({
     } else if (
       feedType === 'author' &&
       (feedTab === 'posts_and_author_threads' ||
-        feedTab === 'posts_with_replies')
+        feedTab === 'posts_with_replies' ||
+        feedTab === 'posts_and_replies_only')
     ) {
       feedKind = 'profile'
     }

@@ -2,6 +2,7 @@ import {useCallback} from 'react'
 import {Plural, Trans} from '@lingui/react/macro'
 import {useFocusEffect} from '@react-navigation/native'
 
+import {useSetPostTitle} from '#/lib/hooks/useSetPostTitle'
 import {
   type CommonNavigatorParams,
   type NativeStackScreenProps,
@@ -18,6 +19,7 @@ export const PostLikedByScreen = ({route}: Props) => {
   const {name, rkey} = route.params
   const uri = makeRecordUri(name, 'app.bsky.feed.post', rkey)
   const {data: post} = usePostQuery(uri)
+  useSetPostTitle(post?.author)
 
   let likeCount
   if (post) {

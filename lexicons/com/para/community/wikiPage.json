@@ -33,7 +33,16 @@
             "format": "at-uri",
             "description": "For megathreads: the post that hosts the discussion."
           },
-          "pollUri": { "type": "string", "format": "at-uri" },
+          "pollUri": {
+            "type": "string",
+            "format": "at-uri",
+            "description": "The latest poll in this discussion."
+          },
+          "previousPollUris": {
+            "type": "array",
+            "description": "Earlier voting rounds in publication order, oldest first.",
+            "items": { "type": "string", "format": "at-uri" }
+          },
           "pinned": { "type": "boolean" },
           "sortOrder": { "type": "integer", "minimum": 0 },
           "createdBy": { "type": "string", "format": "did" },

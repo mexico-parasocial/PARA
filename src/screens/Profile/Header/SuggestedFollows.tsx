@@ -12,7 +12,6 @@ type SuggestedFollowsByActorQueryData = ReturnType<
   typeof useSuggestedFollowsByActorQuery
 >['data']
 import {ProfileGrid} from '#/components/FeedInterstitials'
-import {IS_ANDROID} from '#/env'
 
 export function ProfileHeaderSuggestedFollows({
   isExpanded,
@@ -25,13 +24,6 @@ export function ProfileHeaderSuggestedFollows({
 }) {
   const {profiles, onDismiss, isLoading, error} =
     useProfileHeaderSuggestions(actorDid)
-
-  /* NOTE (caidanw):
-   * Android does not work well with this feature yet.
-   * This issue stems from Android not allowing dragging on clickable elements in the profile header.
-   * Blocking the ability to scroll on Android is too much of a trade-off for now.
-   **/
-  if (IS_ANDROID) return null
 
   return (
     <AccordionAnimation isExpanded={isExpanded}>

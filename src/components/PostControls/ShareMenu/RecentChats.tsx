@@ -26,10 +26,13 @@ import {type chat} from '#/lexicons'
 export function RecentChats({
   postUri,
   onBeforePress,
+  onSelectConversation,
 }: {
-  postUri: string
   onBeforePress?: () => void
-}) {
+} & (
+  | {postUri: string; onSelectConversation?: never}
+  | {postUri?: never; onSelectConversation: (id: string) => void}
+)) {
   const ax = useAnalytics()
   const control = useDialogContext()
   const {currentAccount} = useSession()
@@ -44,6 +47,10 @@ export function RecentChats({
   const onSelectChat = (convoId: string) => {
     onBeforePress?.()
     control.close(() => {
+      if (onSelectConversation) {
+        onSelectConversation(convoId)
+        return
+      }
       ax.metric('share:press:recentDm', {uri: postUri})
       navigation.navigate('MessagesConversation', {
         conversation: convoId,
@@ -84,6 +91,7 @@ export function RecentChats({
                 primaryMember={convo.primaryMember}
                 onPress={() => onSelectChat(convo.view.id)}
                 moderationOpts={moderationOpts}
+                isPost={!!postUri}
               />
             )
           })
@@ -109,11 +117,13 @@ function RecentChatItem({
   moderationOpts,
   convo,
   primaryMember,
+  isPost,
 }: {
   onPress: () => void
   moderationOpts: ModerationOpts
   convo: ConvoWithDetails
   primaryMember: chat.bsky.actor.defs.ProfileViewBasic
+  isPost: boolean
 }) {
   const {_} = useLingui()
   const t = useTheme()
@@ -140,7 +150,9 @@ function RecentChatItem({
   return (
     <Button
       onPress={onPress}
-      label={_(msg`Send post to ${name}`)}
+      label={
+        isPost ? _(msg`Send post to ${name}`) : _(msg`Send link to ${name}`)
+      }
       style={[
         a.flex_col,
         {width: WIDTH},

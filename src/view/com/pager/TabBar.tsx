@@ -354,6 +354,7 @@ export function TabBar({
                 <TabBarItem
                   key={i}
                   index={i}
+                  selected={i === selectedPage}
                   testID={testID}
                   dragProgress={dragProgress}
                   item={item}
@@ -388,6 +389,7 @@ export function TabBar({
 
 function TabBarItem({
   index,
+  selected,
   testID,
   dragProgress,
   item,
@@ -398,6 +400,7 @@ function TabBarItem({
   align,
 }: {
   index: number
+  selected: boolean
   testID: string | undefined
   dragProgress: SharedValue<number>
   item: string
@@ -451,7 +454,8 @@ function TabBarItem({
         onPress={() => onPressItem(index)}
         accessibilityLabel={unread ? l`${item}, unread` : undefined}
         accessibilityHint=""
-        accessibilityRole="tab">
+        accessibilityRole="tab"
+        accessibilityState={{selected}}>
         <Animated.View style={[style, styles.itemInner]}>
           <View style={unread !== undefined && {paddingHorizontal: 12}}>
             <Text

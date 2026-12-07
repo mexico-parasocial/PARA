@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -35,6 +36,28 @@ class ExpoBlueskyShareModule : Module() {
   override fun definition() =
     ModuleDefinition {
       Name("ExpoBlueskyShare")
+
+      AsyncFunction("getInstalledPackages") { packages: List<String> ->
+        packages.filter { packageName ->
+          try {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(packageName, 0)
+            true
+          } catch (_: PackageManager.NameNotFoundException) {
+            false
+          }
+        }
+      }
+
+      AsyncFunction("shareTextToPackage") { text: String, packageName: String ->
+        val intent = Intent(Intent.ACTION_SEND).apply {
+          setTypeAndNormalize("text/plain")
+          setPackage(packageName)
+          putExtra(Intent.EXTRA_TEXT, text)
+        }
+        val activity = appContext.currentActivity ?: throw Exceptions.ReactContextLost()
+        activity.startActivity(intent)
+      }.runOnQueue(Queues.MAIN)
 
       AsyncFunction("shareText") { text: String, promise: Promise ->
         // A previous share sheet that never reported back counts as dismissed

@@ -1,6 +1,5 @@
 import {useCallback, useEffect, useState} from 'react'
-import {Modal, ScrollView, View} from 'react-native'
-import {SystemBars} from 'react-native-edge-to-edge'
+import {Modal, ScrollView, StatusBar, View} from 'react-native'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {msg, plural} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
@@ -14,7 +13,7 @@ import {atoms as a, native, useBreakpoints, useTheme, web} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {Loader} from '#/components/Loader'
 import {P, Text} from '#/components/Typography'
-import {IS_IOS, IS_WEB} from '#/env'
+import {IS_IOS, IS_LIQUID_GLASS, IS_WEB} from '#/env'
 import {com} from '#/lexicons'
 
 const COL_WIDTH = 400
@@ -113,7 +112,9 @@ export function SignupQueued() {
       animationType={native('slide')}
       presentationStyle="formSheet"
       style={[web(a.util_screen_outer)]}>
-      {IS_IOS && <SystemBars style={{statusBar: 'light'}} />}
+      {IS_IOS && !IS_LIQUID_GLASS && (
+        <StatusBar animated barStyle="light-content" />
+      )}
       <ScrollView
         style={[a.flex_1, t.atoms.bg]}
         contentContainerStyle={{borderWidth: 0}}

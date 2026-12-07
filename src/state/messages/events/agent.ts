@@ -368,36 +368,33 @@ export class MessagesEventBus {
     //   },
     // )
 
-    let needsEmit = false
-    let batch: chat.bsky.convo.getLog.$OutputBody['logs'] = []
+    let gap = false
+    const batch: chat.bsky.convo.getLog.$OutputBody['logs'] = []
 
     try {
-      const response = await networkRetry(2, () => {
-        return this.chatClient.call(chat.bsky.convo.getLog, {
-          cursor: this.latestRev,
-        })
-      })
-
-      // throw new Error('UNCOMMENT TO TEST POLL FAILURE')
-
-      const {logs: events} = response
-
-      for (const ev of events) {
-        /*
-         * If there's a rev, we should handle it. If there's not a rev, we don't
-         * know what it is.
-         */
-        if ('rev' in ev && typeof ev.rev === 'string') {
-          /*
-           * We only care about new events
-           */
-          if (ev.rev > (this.latestRev = this.latestRev || ev.rev)) {
-            /*
-             * Update rev regardless of if it's a ev type we care about or not
-             */
+      for (let page = 0; page < 3; page++) {
+        const previousRev = this.latestRev
+        const {logs} = await networkRetry(2, () =>
+          this.chatClient.call(chat.bsky.convo.getLog, {cursor: previousRev}),
+        )
+        for (const ev of logs) {
+          if (
+            'rev' in ev &&
+            typeof ev.rev === 'string' &&
+            (!this.latestRev || ev.rev > this.latestRev)
+          ) {
             this.latestRev = ev.rev
-            needsEmit = true
             batch.push(ev)
+          }
+        }
+        if (logs.length < 100 || previousRev === this.latestRev) break
+        if (page === 2) {
+          const {cursor} = await networkRetry(2, () =>
+            this.chatClient.call(chat.bsky.convo.getLog, {}),
+          )
+          if (cursor && (!this.latestRev || cursor > this.latestRev)) {
+            this.latestRev = cursor
+            gap = true
           }
         }
       }
@@ -429,9 +426,10 @@ export class MessagesEventBus {
      * runs from setInterval, so we must not let the exception escape - log it
      * and move on without dispatching Error.
      */
-    if (needsEmit) {
+    if (gap || batch.length > 0) {
       try {
-        this.emitter.emit('event', {type: 'logs', logs: batch})
+        if (gap) this.emitter.emit('event', {type: 'gap'})
+        else this.emitter.emit('event', {type: 'logs', logs: batch})
       } catch (e) {
         logger.error(`subscriber error handling chat events`, {
           safeMessage: e instanceof Error ? e.message : String(e),

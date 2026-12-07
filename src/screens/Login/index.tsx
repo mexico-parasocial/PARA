@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react'
 import {KeyboardAvoidingView, View} from 'react-native'
 import Animated, {FadeIn, LayoutAnimationConfig} from 'react-native-reanimated'
+import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 
@@ -51,6 +52,7 @@ function normalizeLoginServiceUrl(serviceUrl: string) {
 
 export const Login = ({onPressBack}: {onPressBack: () => void}) => {
   const {_} = useLingui()
+  const hasTopInset = useSafeAreaInsets().top > 0
   const failedAttemptCountRef = useRef(0)
   const startTimeRef = useRef(Date.now())
 
@@ -233,7 +235,13 @@ export const Login = ({onPressBack}: {onPressBack: () => void}) => {
           description={description}
           nativeHeader={
             IS_NATIVE ? (
-              <View style={[a.flex_row, a.align_center, a.px_lg]}>
+              <View
+                style={[
+                  a.flex_row,
+                  a.align_center,
+                  a.px_lg,
+                  !hasTopInset && a.pt_xs,
+                ]}>
                 <View style={{width: 40}}>
                   <Button
                     testID="signInHeaderBack"

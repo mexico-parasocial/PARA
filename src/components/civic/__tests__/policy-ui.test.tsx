@@ -201,7 +201,18 @@ describe('PolicyConsensusPanel', () => {
       />,
     )
     expect(screen.getByText('Sin quórum')).toBeTruthy()
-    expect(screen.getByText(/Faltan 6 votos/)).toBeTruthy()
+    expect(
+      screen.getByText(/los 6 votos que faltan para el quórum podrían/),
+    ).toBeTruthy()
+  })
+
+  it('says a lopsided result already counts below the quorum', () => {
+    wrap(<PolicyConsensusPanel tally={tally({voteCount: 9})} />)
+    expect(screen.getByText('9 / 10')).toBeTruthy()
+    expect(
+      screen.getByText(/ya cuenta: el voto que falta para el quórum/),
+    ).toBeTruthy()
+    expect(screen.queryByText('Quórum alcanzado.')).toBeNull()
   })
 
   it('explains an empty tally without inventing numbers', () => {

@@ -1,5 +1,5 @@
 allowBuilds:
-  cbor-extract: set this to true or false
+  cbor-extract: true
 
 overrides:
   'body-parser@<1.20.9': '^1.20.9'

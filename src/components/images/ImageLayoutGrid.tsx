@@ -18,6 +18,7 @@ interface ImageLayoutGridProps {
   onLongPress?: (index: number) => void
   onPressIn?: (index: number) => void
   style?: StyleProp<ViewStyle>
+  isWithinQuote?: boolean
   viewContext?: PostEmbedViewContext
 }
 
@@ -48,6 +49,7 @@ interface ImageLayoutGridInnerProps {
   ) => void
   onLongPress?: (index: number) => void
   onPressIn?: (index: number) => void
+  isWithinQuote?: boolean
   viewContext?: PostEmbedViewContext
   gap: {gap: number}
 }

@@ -164,6 +164,7 @@ bskyweb/static/media/*.svg
 *.patch
 # ...except the pnpm patchedDependencies, which pnpm-workspace.yaml requires.
 !patches/*.patch
+!patches/react-native/*.patch
 *_errors.txt
 *_output.txt
 typecheck_errors.txt

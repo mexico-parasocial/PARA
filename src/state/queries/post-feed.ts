@@ -48,12 +48,14 @@ import {
   didOrHandleUriMatches,
   embedViewRecordToPostView,
   getEmbeddedPost,
+  hasReachedPageFillLimit,
   useAutoPagination,
 } from './util'
 
 type ActorDid = string
 export type AuthorFilter =
   | 'posts_with_replies'
+  | 'posts_and_replies_only'
   | 'posts_no_replies'
   | 'posts_and_author_threads'
   | 'posts_with_media'
@@ -165,6 +167,9 @@ export function usePostFeedQuery(
     result: InfiniteData<FeedPage>
   } | null>(null)
   const isDiscover = feedDesc.includes(DISCOVER_FEED_URI)
+  const isReplies =
+    feedDesc.startsWith('author|') &&
+    feedDesc.endsWith('|posts_and_replies_only')
 
   /**
    * The number of posts to fetch in a single request. Because we filter
@@ -381,9 +386,21 @@ export function usePostFeedQuery(
       itemCount += slice.items.length
     }
   }
-  useAutoPagination(query, itemCount, MIN_POSTS)
-
-  return query
+  const repliesFeedLimited =
+    isReplies &&
+    query.hasNextPage &&
+    hasReachedPageFillLimit(query.data?.pages, MIN_POSTS)
+  const paginatedQuery = {
+    ...query,
+    repliesFeedLimited,
+    hasNextPage: query.hasNextPage && !repliesFeedLimited,
+    fetchNextPage: (...args: Parameters<typeof query.fetchNextPage>) =>
+      repliesFeedLimited
+        ? Promise.resolve(query)
+        : query.fetchNextPage(...args),
+  }
+  useAutoPagination(paginatedQuery, itemCount, MIN_POSTS)
+  return paginatedQuery
 }
 
 export async function pollLatest(page: FeedPage | undefined) {
@@ -468,7 +485,7 @@ function createApi({
     const [__, uriList] = feedDesc.split('|')
     return new PostListFeedAPI({
       client,
-      feedParams: {uris: uriList.split(',') as AtUriString[]},
+      feedParams: {uris: uriList.split(',').filter(Boolean) as AtUriString[]},
     })
   } else if (feedDesc === 'demo') {
     return new DemoFeedAPI({client})

@@ -131,7 +131,8 @@ export function TabBar({
               onPress={() => onPressItem(i)}
               accessibilityLabel={unread?.[i] ? l`${item}, unread` : undefined}
               accessibilityHint=""
-              accessibilityRole="tab">
+              accessibilityRole="tab"
+              aria-selected={selected}>
               <View style={styles.itemInner}>
                 <View
                   style={unread?.[i] !== undefined && {paddingHorizontal: 12}}>

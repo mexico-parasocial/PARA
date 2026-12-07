@@ -8,6 +8,8 @@ import {type NativeShareResult} from './types'
  */
 const NativeModule = requireOptionalNativeModule<{
   shareText(text: string): Promise<NativeShareResult>
+  getInstalledPackages?(packages: string[]): Promise<string[]>
+  shareTextToPackage?(text: string, packageName: string): Promise<void>
 }>('ExpoBlueskyShare')
 
 export const isAvailable = !!NativeModule
@@ -21,4 +23,14 @@ export function shareText(text: string): Promise<NativeShareResult> {
     throw new Error('ExpoBlueskyShare is not available')
   }
   return NativeModule.shareText(text)
+}
+
+export async function getInstalledPackages(packages: string[]) {
+  return NativeModule?.getInstalledPackages?.(packages) ?? null
+}
+
+export async function shareTextToPackage(text: string, packageName: string) {
+  if (!NativeModule?.shareTextToPackage)
+    throw new Error('Direct share unavailable')
+  await NativeModule.shareTextToPackage(text, packageName)
 }

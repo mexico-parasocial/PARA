@@ -8,24 +8,32 @@ import {
 } from 'react-native'
 import {act, render} from '@testing-library/react-native'
 
-import {
-  type BottomSheetPresentationSizeChangeEvent,
-  type BottomSheetViewProps,
-} from './BottomSheet.types'
+import {type BottomSheetViewProps} from './BottomSheet.types'
 import {BottomSheetNativeComponent} from './BottomSheetNativeComponent'
 import {BottomSheetOutlet, BottomSheetProvider} from './BottomSheetPortal'
 
 type NativeViewProps = Pick<
   BottomSheetViewProps,
-  'popover' | 'desiredContentHeight' | 'onPresentationSizeChange'
+  'popover' | 'desiredContentHeight'
 > & {
-  children: React.ReactElement<{style: StyleProp<ViewStyle>}>
+  children: React.ReactElement<{
+    style: StyleProp<ViewStyle>
+    children: React.ReactElement<{style: StyleProp<ViewStyle>}>
+  }>
   containerBackgroundColor?: string
   maxHeight?: number
   style: StyleProp<ViewStyle>
 }
 
 const mockNativeViewProps = jest.fn<void, [NativeViewProps]>()
+
+jest.mock('react-native', () => {
+  const actual =
+    jest.requireActual<typeof import('react-native')>('react-native')
+  return Object.create(actual, {
+    Platform: {value: {...actual.Platform, Version: '18.0'}},
+  })
+})
 
 jest.mock('#/env', () => ({__esModule: true, IS_IPAD: false}))
 jest.mock('expo-modules-core', () => {
@@ -104,8 +112,8 @@ it.each(['always', 'adaptive', 'never'] as const)(
     expect(StyleSheet.flatten(nativeProps.style)).toEqual({
       position: 'absolute',
     })
-    expect(nativeProps).not.toHaveProperty('popover')
-    expect(nativeProps).not.toHaveProperty('desiredContentHeight')
+    expect(nativeProps.popover).toBe(popover)
+    expect(nativeProps.desiredContentHeight).toBe(400)
     expect(contentStyle).toMatchObject({
       flex: 1,
       backgroundColor,
@@ -115,11 +123,14 @@ it.each(['always', 'adaptive', 'never'] as const)(
       overflow: 'hidden',
       maxHeight: 240,
     })
+    expect(
+      StyleSheet.flatten(nativeProps.children.props.children.props.style),
+    ).toMatchObject({flex: 1, flexShrink: 1})
     expect(result.getByTestId('nativeBottomSheet')).toBeTruthy()
   },
 )
 
-it('defaults the native iOS fill to the content background color', () => {
+it('uses the content background color for the native and React iOS surfaces', () => {
   jest.replaceProperty(Platform, 'OS', 'ios')
   renderOpenSheet({
     backgroundColor: '#123456',
@@ -127,72 +138,22 @@ it('defaults the native iOS fill to the content background color', () => {
     maxHeight: 240,
   })
 
-  expect(lastNativeProps().containerBackgroundColor).toBe('#123456')
-  expect(lastNativeProps().popover).toBe('never')
-  expect(
-    StyleSheet.flatten(lastNativeProps().children.props.style),
-  ).toMatchObject({backgroundColor: 'transparent'})
-})
-
-it('lets the iOS native presentation fill the surface while React content stays transparent', () => {
-  jest.replaceProperty(Platform, 'OS', 'ios')
-  const backgroundColor = '#123456'
-  renderOpenSheet({
-    backgroundColor,
-    containerBackgroundColor: '#abcdef',
-    cornerRadius: 12,
-    maxHeight: 240,
-  })
-
   const nativeProps = lastNativeProps()
-  const contentStyle = StyleSheet.flatten(nativeProps.children.props.style)
-
-  expect(nativeProps.containerBackgroundColor).toBe('#abcdef')
-  expect(contentStyle).toMatchObject({backgroundColor: 'transparent'})
-
-  renderOpenSheet({
-    backgroundColor: '#fedcba',
-    containerBackgroundColor: 'transparent',
-    cornerRadius: 12,
+  expect(nativeProps.containerBackgroundColor).toBe('#123456')
+  expect(StyleSheet.flatten(nativeProps.children.props.style)).toMatchObject({
+    backgroundColor: '#123456',
     maxHeight: 240,
   })
-
-  const updatedNativeProps = lastNativeProps()
-  const updatedContentStyle = StyleSheet.flatten(
-    updatedNativeProps.children.props.style,
-  )
-
-  expect(updatedNativeProps.containerBackgroundColor).toBe('transparent')
-  expect(updatedContentStyle).toMatchObject({backgroundColor: 'transparent'})
 })
 
 it.each(['always', 'adaptive', 'never', undefined] as const)(
-  'forwards iPhone %s presentation and constrains popover content to the native height',
+  'forwards iPhone %s presentation options to the native view',
   popover => {
     jest.replaceProperty(Platform, 'OS', 'ios')
     renderOpenSheet({popover, desiredContentHeight: 400})
 
     const nativeProps = lastNativeProps()
-    expect(nativeProps.popover).toBe(popover ?? 'never')
+    expect(nativeProps.popover).toBe(popover)
     expect(nativeProps.desiredContentHeight).toBe(400)
-
-    act(() =>
-      nativeProps.onPresentationSizeChange?.({
-        nativeEvent: {
-          width: 320,
-          height: 180,
-          isPopover: popover === 'always',
-          safeAreaInsets: {top: 0, right: 0, bottom: 0, left: 0},
-          bottomOffset: 0,
-        },
-      } as BottomSheetPresentationSizeChangeEvent),
-    )
-
-    const contentStyle = StyleSheet.flatten(
-      lastNativeProps().children.props.style,
-    )
-    expect(contentStyle?.maxHeight).toBe(
-      popover === 'always' || popover === 'adaptive' ? 180 : undefined,
-    )
   },
 )

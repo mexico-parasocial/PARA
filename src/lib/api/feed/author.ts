@@ -50,11 +50,20 @@ export class AuthorFeedAPI implements FeedAPI {
      * The agent behaved the same way - its `success` flag was only ever true -
      * so the empty-page branch this replaces was unreachable.
      */
-    const data = await this.client.call(app.bsky.feed.getAuthorFeed, {
-      ...this.params,
-      cursor,
-      limit,
-    })
+    const params = {...this.params, cursor, limit}
+    const data = await this.client
+      .call(app.bsky.feed.getAuthorFeed, params)
+      .catch(error => {
+        if (
+          params.filter !== 'posts_and_replies_only' ||
+          error?.error !== 'InvalidRequest'
+        )
+          throw error
+        return this.client.call(app.bsky.feed.getAuthorFeed, {
+          ...params,
+          filter: 'posts_with_replies',
+        })
+      })
     return {
       cursor: data.cursor,
       feed: this._filter(data.feed),
@@ -62,6 +71,11 @@ export class AuthorFeedAPI implements FeedAPI {
   }
 
   _filter(feed: app.bsky.feed.defs.FeedViewPost[]) {
+    if (this.params.filter === 'posts_and_replies_only') {
+      return feed.filter(
+        post => !bsky.isType(app.bsky.feed.defs.reasonRepost, post.reason),
+      )
+    }
     if (this.params.filter === 'posts_and_author_threads') {
       return feed.filter(post => {
         const isReply = post.reply

@@ -15,6 +15,8 @@ export function linkWarningLayout(
         <meta http-equiv="Pragma" content="no-cache" />
         <meta http-equiv="Expires" content="0" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <meta name="referrer" content="no-referrer" />
+        <meta name="application-name" content="PARA" />
         <title>${escapeHTML(title)}</title>
         <style>
           * {
@@ -35,15 +37,15 @@ export function linkWarningLayout(
           }
           .container {
             width: 100%;
-            max-width: 400px;
+            max-width: 360px;
             text-align: center;
           }
           .warning-icon {
-            font-size: 48px;
+            font-size: 32px;
             margin-bottom: 16px;
           }
           h1 {
-            font-size: 20px;
+            font-size: 24px;
             font-weight: 600;
             margin-bottom: 12px;
             color: #000000;
@@ -51,9 +53,9 @@ export function linkWarningLayout(
           .warning-text {
             font-size: 15px;
             color: #536471;
-            line-height: 1.4;
+            line-height: 1.5;
             margin-bottom: 24px;
-            padding: 0 20px;
+            padding: 0 8px;
           }
           .blocked-site {
             background-color: #f7f9fa;
@@ -63,44 +65,40 @@ export function linkWarningLayout(
             text-align: left;
             word-break: break-all;
           }
-          .site-name {
-            font-size: 16px;
-            font-weight: 500;
-            color: #000000;
-            margin-bottom: 4px;
-            word-break: break-word;
-            display: block;
-            text-align: center;
-          }
           .site-url {
-            font-size: 14px;
+            font: 0.875rem ui-monospace, monospace;
             color: #536471;
             word-break: break-all;
             display: block;
             text-align: center;
           }
+          .button-group {
+            display: grid;
+            gap: 8px;
+          }
           .button {
-            border: none;
-            border-radius: 24px;
-            padding: 12px 32px;
-            font-size: 16px;
+            border-radius: 999px;
+            padding: 12px 24px;
             font-weight: 600;
-            cursor: pointer;
-            width: 100%;
-            max-width: 280px;
+            text-decoration: none;
             transition: background-color 0.2s;
           }
+          .button:focus-visible {
+            outline: 2px solid #005bd1;
+            outline-offset: 3px;
+          }
           .primary {
-            background-color: #1d9bf0;
-            color: white;
+            background-color: #005bd1;
+            color: #fff;
+          }
+          .primary:hover {
+            background-color: #004aa9;
           }
           .secondary {
+            color: #334155;
           }
-          .back-button:hover {
-            background-color: #1a8cd8;
-          }
-          .back-button:active {
-            background-color: #1681c4;
+          .secondary:hover {
+            background-color: #f1f5f9;
           }
           @media (max-width: 480px) {
             .warning-text {
@@ -113,7 +111,7 @@ export function linkWarningLayout(
         </style>
       </head>
       <body>
-        <div class="container">${containerContents}</div>
+        <main class="container">${containerContents}</main>
       </body>
     </html>
   `

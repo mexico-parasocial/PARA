@@ -276,7 +276,13 @@ function CabildeosEntry({onPress}: {onPress: () => void}) {
   )
 }
 
-export function CommunityDirectoryScreen() {
+export function CommunityDirectoryScreen({
+  embedded = false,
+  header,
+}: {
+  embedded?: boolean
+  header?: React.ReactNode
+}) {
   const t = useTheme()
   const {t: l} = useLingui()
   const {gtMobile} = useBreakpoints()
@@ -284,15 +290,26 @@ export function CommunityDirectoryScreen() {
   const route =
     useRoute<RouteProp<CommonNavigatorParams, 'CommunityDirectory'>>()
   const query = useCommunityActivityExplorerQuery()
+  // Embedded filters belong to this tab, not to the parent Agora route.
+  const [localParams, setLocalParams] = useState<
+    NonNullable<CommonNavigatorParams['CommunityDirectory']>
+  >({})
+  const params = embedded ? localParams : route.params
+  const setFilters = (
+    next: NonNullable<CommonNavigatorParams['CommunityDirectory']>,
+  ) => {
+    if (embedded) setLocalParams(previous => ({...previous, ...next}))
+    else navigation.setParams(next)
+  }
+  const Container = embedded ? View : Layout.Screen
+  const Center = embedded ? View : Layout.Center
   const category: ActivityCategoryFilter =
-    route.params?.category === 'social' || route.params?.category === 'economic'
-      ? route.params.category
+    params?.category === 'social' || params?.category === 'economic'
+      ? params.category
       : 'all'
   const time: ActivityTimeFilter =
-    route.params?.time === 'past' || route.params?.time === 'all'
-      ? route.params.time
-      : 'upcoming'
-  const communityUri = route.params?.communityUri ?? null
+    params?.time === 'past' || params?.time === 'all' ? params.time : 'upcoming'
+  const communityUri = params?.communityUri ?? null
   const [search, setSearch] = useState('')
   const communityControl = Dialog.useDialogControl()
   const registrationControl = Dialog.useDialogControl()
@@ -320,7 +337,7 @@ export function CommunityDirectoryScreen() {
   const hasFilters = !!communityUri || !!search.trim()
   const clearFilters = () => {
     setSearch('')
-    navigation.setParams({communityUri: undefined, time: 'upcoming'})
+    setFilters({communityUri: undefined, time: 'upcoming'})
   }
   const openCommunity = () => {
     if (selectedBoard)
@@ -341,16 +358,18 @@ export function CommunityDirectoryScreen() {
   }
   const loadMore = () => void query.fetchNextPage()
   return (
-    <Layout.Screen>
-      <Layout.Header.Outer>
-        <Layout.Header.BackButton />
-        <Layout.Header.Content>
-          <Layout.Header.TitleText>
-            <Trans>Community activities</Trans>
-          </Layout.Header.TitleText>
-        </Layout.Header.Content>
-      </Layout.Header.Outer>
-      <Layout.Center style={a.flex_1}>
+    <Container style={a.flex_1}>
+      {!embedded ? (
+        <Layout.Header.Outer>
+          <Layout.Header.BackButton />
+          <Layout.Header.Content>
+            <Layout.Header.TitleText>
+              <Trans>Community activities</Trans>
+            </Layout.Header.TitleText>
+          </Layout.Header.Content>
+        </Layout.Header.Outer>
+      ) : null}
+      <Center style={a.flex_1}>
         <ScrollView
           style={a.flex_1}
           contentContainerStyle={[a.p_lg, a.gap_xl, {paddingBottom: 100}]}
@@ -361,22 +380,23 @@ export function CommunityDirectoryScreen() {
               onRefresh={() => void query.refresh()}
             />
           }>
+          {header}
           <View style={[a.gap_lg]}>
             <View style={[a.flex_row, a.border_b, t.atoms.border_contrast_low]}>
               <FilterButton
                 label={l`All activities`}
                 selected={category === 'all'}
-                onPress={() => navigation.setParams({category: 'all'})}
+                onPress={() => setFilters({category: 'all'})}
               />
               <FilterButton
                 label={l`Social`}
                 selected={category === 'social'}
-                onPress={() => navigation.setParams({category: 'social'})}
+                onPress={() => setFilters({category: 'social'})}
               />
               <FilterButton
                 label={l`Financial`}
                 selected={category === 'economic'}
-                onPress={() => navigation.setParams({category: 'economic'})}
+                onPress={() => setFilters({category: 'economic'})}
               />
             </View>
             <View
@@ -385,15 +405,17 @@ export function CommunityDirectoryScreen() {
                 gtMobile && a.flex_row,
                 gtMobile && a.align_center,
               ]}>
-              <View style={[gtMobile && a.flex_1]}>
-                <SearchInput
-                  label={l`Search activities`}
-                  placeholder={l`Search activities`}
-                  value={search}
-                  onChangeText={setSearch}
-                  onClearText={() => setSearch('')}
-                />
-              </View>
+              {!embedded ? (
+                <View style={[gtMobile && a.flex_1]}>
+                  <SearchInput
+                    label={l`Search activities`}
+                    placeholder={l`Search activities`}
+                    value={search}
+                    onChangeText={setSearch}
+                    onClearText={() => setSearch('')}
+                  />
+                </View>
+              ) : null}
               <Button
                 label={l`Choose a community`}
                 accessibilityHint={l`Filters activity by community`}
@@ -507,19 +529,19 @@ export function CommunityDirectoryScreen() {
                     label={l`Upcoming`}
                     compact
                     selected={time === 'upcoming'}
-                    onPress={() => navigation.setParams({time: 'upcoming'})}
+                    onPress={() => setFilters({time: 'upcoming'})}
                   />
                   <FilterButton
                     label={l`Past`}
                     compact
                     selected={time === 'past'}
-                    onPress={() => navigation.setParams({time: 'past'})}
+                    onPress={() => setFilters({time: 'past'})}
                   />
                   <FilterButton
                     label={l`Any time`}
                     compact
                     selected={time === 'all'}
-                    onPress={() => navigation.setParams({time: 'all'})}
+                    onPress={() => setFilters({time: 'all'})}
                   />
                 </View>
               </View>
@@ -615,7 +637,7 @@ export function CommunityDirectoryScreen() {
                       size="small"
                       color="secondary"
                       variant="outline"
-                      onPress={() => navigation.setParams({time: 'past'})}>
+                      onPress={() => setFilters({time: 'past'})}>
                       <ButtonText>
                         <Trans>View past activities</Trans>
                       </ButtonText>
@@ -674,12 +696,12 @@ export function CommunityDirectoryScreen() {
             ) : null}
           </View>
         </ScrollView>
-      </Layout.Center>
+      </Center>
       <CommunityFilterDialog
         control={communityControl}
         boards={boards}
         selectedUri={communityUri}
-        onSelect={uri => navigation.setParams({communityUri: uri ?? undefined})}
+        onSelect={uri => setFilters({communityUri: uri ?? undefined})}
         hasMore={!!query.hasNextPage}
         isLoadingMore={query.isFetchingNextPage}
         loadMoreError={query.isFetchNextPageError}
@@ -717,6 +739,6 @@ export function CommunityDirectoryScreen() {
           <Dialog.Close />
         </Dialog.ScrollableInner>
       </Dialog.Outer>
-    </Layout.Screen>
+    </Container>
   )
 }

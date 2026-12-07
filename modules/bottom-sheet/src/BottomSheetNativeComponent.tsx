@@ -200,7 +200,11 @@ function BottomSheetNativeComponentInner({
         ]}>
         <View
           onLayout={onLayout}
-          style={isHeightConstrained ? {flex: 1} : undefined}>
+          style={
+            isHeightConstrained
+              ? {flex: 1, ...(Platform.OS === 'android' && {flexShrink: 1})}
+              : undefined
+          }>
           <BottomSheetPortalProvider>{children}</BottomSheetPortalProvider>
         </View>
       </View>

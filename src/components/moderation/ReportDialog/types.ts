@@ -1,7 +1,7 @@
 import {type $Typed} from '@atproto/lex'
 
 import type * as Dialog from '#/components/Dialog'
-import {type app, type chat} from '#/lexicons'
+import {type app, type chat, type com, type tools} from '#/lexicons'
 
 export type ReportSubjectConvoMessage = {
   view: 'convo' | 'message'
@@ -24,6 +24,9 @@ export type ReportSubject =
   | $Typed<app.bsky.graph.defs.StarterPackView>
   | $Typed<app.bsky.feed.defs.PostView>
   | $Typed<app.bsky.actor.defs.ProfileLinkView>
+  | $Typed<app.bsky.embed.external.ViewArticle>
+  | $Typed<app.bsky.embed.external.ViewGallery>
+  | $Typed<com.atproto.repo.strongRef.Main>
   | ReportSubjectConvoMessage
   | ReportSubjectConvo
 
@@ -72,6 +75,18 @@ export type ParsedReportSubject =
       nsid: string
     }
   | {
+      type:
+        | 'article'
+        | 'photo'
+        | 'publication'
+        | 'gallery'
+        | 'livestream'
+        | 'record'
+      uri: string
+      cid: string
+      nsid: string
+    }
+  | {
       type: 'account'
       did: string
       nsid: string
@@ -96,7 +111,9 @@ export type ReportDialogProps = {
   /**
    * Called if the report was successfully submitted.
    */
-  onAfterSubmit?: () => void
+  onAfterSubmit?: (result: {
+    reason?: tools.ozone.report.defs.ReasonType
+  }) => void
   /**
    * Called after the dialog finishes closing.
    */

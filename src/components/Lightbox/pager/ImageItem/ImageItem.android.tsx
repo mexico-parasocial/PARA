@@ -424,7 +424,8 @@ const ImageItem = ({
                 style={{flex: 1, borderRadius}}
                 accessibilityHint=""
                 accessibilityIgnoresInvertColors
-                cachePolicy="memory"
+                allowDownscaling={!isScaled}
+                cachePolicy="memory-disk"
               />
             </Animated.View>
           </Animated.View>

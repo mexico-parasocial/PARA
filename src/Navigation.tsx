@@ -96,6 +96,7 @@ import {createNativeStackNavigatorWithAuth} from '#/view/shell/createNativeStack
 import {DesktopLeftNav} from '#/view/shell/desktop/LeftNav'
 import {getNativeTabBarVisibility} from '#/view/shell/nativeTabBarVisibility'
 import {AgoraScreen} from '#/screens/Agora/AgoraScreen'
+import {AgoraThreadScreen} from '#/screens/Agora/AgoraThreadScreen'
 import {ProposalDetailScreen} from '#/screens/Agora/ProposalDetailScreen'
 import {AtmosphereScreen} from '#/screens/Atmosphere'
 import {BookmarksScreen} from '#/screens/Bookmarks'
@@ -1044,6 +1045,11 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         name="Agora"
         getComponent={() => AgoraScreen}
         options={{title: title(msg`Agora`), requireAuth: true}}
+      />
+      <Stack.Screen
+        name="AgoraThread"
+        getComponent={() => AgoraThreadScreen}
+        options={{title: title(msg`Official thread`), requireAuth: true}}
       />
       <Stack.Screen
         name="Cabildeos"

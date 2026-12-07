@@ -25,7 +25,7 @@ import {type ListRef} from '#/view/com/util/List'
 import {atoms as a, useTheme} from '#/alf'
 import {EditBig_Stroke1_Corner0_Rounded as EditIcon} from '#/components/icons/EditBig'
 import {Text} from '#/components/Typography'
-import {IS_IOS} from '#/env'
+import {IS_NATIVE} from '#/env'
 import {type SectionRef} from './types'
 
 interface Props {
@@ -95,7 +95,7 @@ export const ProfileVotesSection = forwardRef<SectionRef, Props>(
     }))
 
     useEffect(() => {
-      if (IS_IOS && isFocused && scrollElRef.current) {
+      if (IS_NATIVE && isFocused && scrollElRef.current) {
         // @ts-ignore
         const nativeTag = findNodeHandle(scrollElRef.current)
         setScrollViewTag(nativeTag ?? null)

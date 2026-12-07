@@ -1,9 +1,11 @@
 import {subsystemLogger} from '@atproto/common'
-import {type Logger} from 'pino'
 
-export const httpLogger: Logger = subsystemLogger('bskylink')
-export const dbLogger: Logger = subsystemLogger('bskylink:db')
-export const redirectLogger: Logger = subsystemLogger('bskylink:redirect')
+export const httpLogger: ReturnType<typeof subsystemLogger> =
+  subsystemLogger('bskylink')
+export const dbLogger: ReturnType<typeof subsystemLogger> =
+  subsystemLogger('bskylink:db')
+export const redirectLogger: ReturnType<typeof subsystemLogger> =
+  subsystemLogger('bskylink:redirect')
 
 redirectLogger.info = (
   orig =>

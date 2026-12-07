@@ -18,7 +18,7 @@ import {
 import {makeRecordUri} from '#/lib/strings/url-helpers'
 import {s} from '#/lib/styles'
 import {listenSoftReset} from '#/state/events'
-import {FeedFeedbackProvider, useFeedFeedback} from '#/state/feed-feedback'
+import {FeedFeedbackProvider, useFeedFeedback} from '#/features/feedFeedback'
 import {
   type FeedSourceFeedInfo,
   useFeedSourceInfoQuery,

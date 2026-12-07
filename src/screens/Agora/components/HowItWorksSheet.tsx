@@ -34,17 +34,24 @@ export function HowItWorksSheet({onClose}: {onClose: () => void}) {
       ),
     },
     {
-      emoji: '💬',
-      title: _(msg`Deliberation Matters`),
+      emoji: '📌',
+      title: _(msg`Official threads`),
       body: _(
-        msg`Voting without deliberation is just polling. The Agora surfaces "bridging statements" — ideas that people across different opinion groups agree on. These are the ideas that actually move democracy forward.`,
+        msg`The organizers of your 9th and of the communities in your region pin discussions here. A thread can carry a poll and, once the poll closes, the outcome the organizers publish.`,
       ),
     },
     {
-      emoji: '🌐',
-      title: _(msg`Cross-Community Intelligence`),
+      emoji: '⏳',
+      title: _(msg`Awaiting your vote`),
       body: _(
-        msg`The most interesting proposals are the ones that bring together communities that don't usually agree. The Agora detects these "emergent coalitions" and surfaces them as signs of new publics forming.`,
+        msg`Open polls you can vote in and have not voted in yet appear at the top, soonest deadline first, for the communities you are an active member of. A poll leaves the list once you vote or it closes.`,
+      ),
+    },
+    {
+      emoji: '📅',
+      title: _(msg`Pinned events`),
+      body: _(
+        msg`When a pinned discussion links an event, it is listed under Pinned events. Open it to see the discussion and to RSVP. RSVPs are public.`,
       ),
     },
   ]

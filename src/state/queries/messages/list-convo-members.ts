@@ -29,6 +29,12 @@ export function useListConvoMembersQuery({
   useEffect(() => {
     const unsub = messagesBus.on(
       ev => {
+        if (ev.type === 'gap') {
+          void queryClient.invalidateQueries({
+            queryKey: listConvoMembersQueryKey(convoId),
+          })
+          return
+        }
         if (ev.type !== 'logs') return
 
         function mutateList(

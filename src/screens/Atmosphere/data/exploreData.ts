@@ -21,6 +21,9 @@ export type AtmosphereArticleCardData = {
   image?: string
   publisher?: string
   publisherAvatar?: string
+  authorProfile?: app.bsky.actor.defs.ProfileViewBasic
+  createdAt?: string
+  view?: app.bsky.embed.external.ViewArticle
 }
 
 export type AtmospherePublicationCardData = {
@@ -38,6 +41,9 @@ export type AtmosphereAppCardData = {
   overlayColor?: string
   textColor?: string
   href: string
+  profile?: Pick<app.bsky.actor.defs.ProfileViewBasic, 'did'>
+  appStoreUrl?: string
+  googlePlayUrl?: string
 }
 
 export type AtmosphereAnnouncementBannerData = {
@@ -113,6 +119,9 @@ export function getAtmosphereArticles(
       image: article.image,
       publisher: article.publisher?.title,
       publisherAvatar: article.publisher?.logo,
+      authorProfile: getProfile(article.associatedProfiles),
+      createdAt: article.createdAt,
+      view: article,
     })),
   ).sort(
     (a, b) =>

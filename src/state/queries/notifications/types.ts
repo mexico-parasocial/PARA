@@ -2,7 +2,11 @@ import {type GroupedNotificationsFeed} from '#/state/queries/notifications/group
 import {type app} from '#/lexicons'
 
 export type NotificationType =
-  StarterPackNotificationType | OtherNotificationType
+  | StarterPackNotificationType
+  | OtherNotificationType
+  | 'repost'
+  | 'like-via-repost'
+  | 'repost-via-repost'
 
 export type FeedNotification =
   | (FeedNotificationBase & {

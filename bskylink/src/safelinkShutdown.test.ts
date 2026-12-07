@@ -72,6 +72,34 @@ void describe('Safelink shutdown', () => {
     },
   )
 
+  void it('retries exactly once with the same cursor after a closed connection', async () => {
+    const cursors: string[] = []
+    const socketError = Object.assign(new Error('other side closed'), {
+      code: 'UND_ERR_SOCKET',
+    })
+    const client = createClient(async () => ({
+      tools: {
+        ozone: {
+          safelink: {
+            queryEvents: async ({cursor}: {cursor: string}) => {
+              cursors.push(cursor)
+              throw Object.assign(new Error('fetch failed'), {cause: socketError})
+            },
+          },
+        },
+      },
+    }))
+    Reflect.set(client, 'cursor', 'current')
+
+    try {
+      await client.runFetchEvents()
+      assert.deepStrictEqual(cursors, ['current', 'current'])
+      assert.strictEqual(Reflect.get(client, 'cursor'), 'current')
+    } finally {
+      await client.stop(1_000)
+    }
+  })
+
   void it('retries a failed rule write without advancing the cursor', async () => {
     const client = createClient(() =>
       Promise.resolve({

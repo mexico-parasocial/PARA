@@ -149,6 +149,7 @@ const schema = z.object({
   recentCommunities: z.array(z.any()).optional(),
   /** Civic home state from onboarding, `MEXICAN_STATES` spelling. */
   civicHomeState: z.string().optional(),
+  cabildeosPartyFilter: z.string().optional(),
   mapProvider: z.enum(['google', 'maplibre']).optional(),
   mapViewMode: z
     .enum(['standard', 'satellite', 'terrain', 'hybrid'])

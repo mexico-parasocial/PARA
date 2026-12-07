@@ -16,9 +16,11 @@ import {chat} from '#/lexicons'
 export function SendViaChatDialog({
   control,
   onSelectChat,
+  title,
 }: {
   control: Dialog.DialogControlProps
   onSelectChat: (chatId: string) => void
+  title?: string
 }) {
   const [flowKey, setFlowKey] = useState(0)
   const onClose = useCallback(() => setFlowKey(key => key + 1), [])
@@ -34,6 +36,7 @@ export function SendViaChatDialog({
         control={control}
         flowKey={flowKey}
         onSelectChat={onSelectChat}
+        title={title}
       />
     </Dialog.Outer>
   )
@@ -43,10 +46,12 @@ function SendViaChatDialogInner({
   control,
   flowKey,
   onSelectChat,
+  title,
 }: {
   control: Dialog.DialogControlProps
   flowKey: number
   onSelectChat: (chatId: string) => void
+  title?: string
 }) {
   const {t: l} = useLingui()
   const ax = useAnalytics()
@@ -157,7 +162,7 @@ function SendViaChatDialogInner({
   return isGroupChatEnabled ? (
     <InitiateChatFlow
       key={flowKey}
-      title={l`Send post to...`}
+      title={title ?? l`Send post to...`}
       onSelectChat={onCreateChat}
       onSelectExistingChat={onSelectExistingChat}
       onSelectGroupChat={onCreateGroupChat}
@@ -166,7 +171,7 @@ function SendViaChatDialogInner({
     />
   ) : (
     <SearchablePeopleList
-      title={l`Send post to...`}
+      title={title ?? l`Send post to...`}
       onSelectChat={chat => {
         if (chat.kind === 'user') {
           onCreateChat(chat.did)

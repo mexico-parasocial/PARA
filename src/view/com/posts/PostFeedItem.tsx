@@ -29,15 +29,16 @@ import {
   type Shadow,
   usePostShadow,
 } from '#/state/cache/post-shadow'
-import {useFeedFeedbackContext} from '#/state/feed-feedback'
+import {
+  FeedItemProvider,
+  repostVia,
+  useFeedItemFeedback,
+} from '#/features/feedFeedback'
 import {useShowAuthorInsignias, useShowPartyShields} from '#/state/preferences'
 import {unstableCacheProfileView} from '#/state/queries/profile'
 import {useSession} from '#/state/session'
 import {useMergedThreadgateHiddenReplies} from '#/state/threadgate-hidden-replies'
-import {
-  buildPostSourceKey,
-  setUnstablePostSource,
-} from '#/state/unstable-post-source'
+import {stashPostSource} from '#/features/feedFeedback/postSource'
 import {Link} from '#/view/com/util/Link'
 import {PostMeta} from '#/view/com/util/PostMeta'
 import {PreviewableUserAvatar} from '#/view/com/util/UserAvatar'
@@ -143,28 +144,37 @@ export function PostFeedItem({
   if (richText && moderation) {
     return (
       <ReportDialogMetadataContext.Provider key={postShadowed.uri}>
-        <FeedItemInner
-          post={postShadowed}
-          record={record}
-          postNumbering={postNumbering}
-          reason={reason}
-          feedContext={feedContext}
-          reqId={reqId}
-          richText={displayRichText}
-          partyShield={partyShield}
-          authorInsignia={authorInsignia}
-          parentAuthor={parentAuthor}
-          showReplyTo={showReplyTo}
-          moderation={moderation}
-          isThreadChild={isThreadChild}
-          isThreadLastChild={isThreadLastChild}
-          isThreadParent={isThreadParent}
-          hideTopBorder={hideTopBorder}
-          isParentBlocked={isParentBlocked}
-          isParentNotFound={isParentNotFound}
-          rootPost={rootPost}
-          onShowLess={onShowLess}
-        />
+        <FeedItemProvider
+          value={{
+            uri: postShadowed.uri,
+            authorDid: postShadowed.author.did,
+            feedContext,
+            reqId,
+            via: repostVia(reason),
+          }}>
+          <FeedItemInner
+            post={postShadowed}
+            record={record}
+            postNumbering={postNumbering}
+            reason={reason}
+            feedContext={feedContext}
+            reqId={reqId}
+            richText={displayRichText}
+            partyShield={partyShield}
+            authorInsignia={authorInsignia}
+            parentAuthor={parentAuthor}
+            showReplyTo={showReplyTo}
+            moderation={moderation}
+            isThreadChild={isThreadChild}
+            isThreadLastChild={isThreadLastChild}
+            isThreadParent={isThreadParent}
+            hideTopBorder={hideTopBorder}
+            isParentBlocked={isParentBlocked}
+            isParentNotFound={isParentNotFound}
+            rootPost={rootPost}
+            onShowLess={onShowLess}
+          />
+        </FeedItemProvider>
       </ReportDialogMetadataContext.Provider>
     )
   }
@@ -221,16 +231,13 @@ let FeedItemInner = ({
     () => getPostBadges(record as PostBadgeRecord),
     [record],
   )
-  const {sendInteraction, feedSourceInfo, feedDescriptor} =
-    useFeedFeedbackContext()
+  const {
+    send,
+    feedback: {feedSourceInfo, feedDescriptor},
+  } = useFeedItemFeedback()
 
   const onPressReply = () => {
-    sendInteraction({
-      item: post.uri,
-      event: 'app.bsky.feed.defs#interactionReply',
-      feedContext,
-      reqId,
-    })
+    send('app.bsky.feed.defs#interactionReply')
     openComposer({
       replyTo: {
         uri: post.uri,
@@ -246,12 +253,7 @@ let FeedItemInner = ({
   }
 
   const onOpenAuthor = () => {
-    sendInteraction({
-      item: post.uri,
-      event: 'app.bsky.feed.defs#clickthroughAuthor',
-      feedContext,
-      reqId,
-    })
+    send('app.bsky.feed.defs#clickthroughAuthor')
     ax.metric('post:clickthroughAuthor', {
       uri: post.uri,
       authorDid: post.author.did,
@@ -261,12 +263,7 @@ let FeedItemInner = ({
   }
 
   const onOpenEmbed = () => {
-    sendInteraction({
-      item: post.uri,
-      event: 'app.bsky.feed.defs#clickthroughEmbed',
-      feedContext,
-      reqId,
-    })
+    send('app.bsky.feed.defs#clickthroughEmbed')
     ax.metric('post:clickthroughEmbed', {
       uri: post.uri,
       authorDid: post.author.did,
@@ -276,12 +273,7 @@ let FeedItemInner = ({
   }
 
   const onBeforePress = () => {
-    sendInteraction({
-      item: post.uri,
-      event: 'app.bsky.feed.defs#clickthroughItem',
-      feedContext,
-      reqId,
-    })
+    send('app.bsky.feed.defs#clickthroughItem')
     ax.metric('post:clickthroughItem', {
       uri: post.uri,
       authorDid: post.author.did,
@@ -289,7 +281,7 @@ let FeedItemInner = ({
       feedDescriptor,
     })
     unstableCacheProfileView(queryClient, post.author)
-    setUnstablePostSource(buildPostSourceKey(post.uri, post.author.handle), {
+    stashPostSource({
       feedSourceInfo,
       post: {
         post,
@@ -406,7 +398,7 @@ let FeedItemInner = ({
                   ]}
                 />
                 <View style={{marginTop: 8, alignItems: 'center'}}>
-<PolicyBallotControl policyUri={post.uri} />
+                  <PolicyBallotControl policyUri={post.uri} />
                 </View>
               </>
             )}
@@ -491,8 +483,6 @@ let FeedItemInner = ({
               richText={richText}
               onPressReply={onPressReply}
               logContext="FeedItem"
-              feedContext={feedContext}
-              reqId={reqId}
               threadgateRecord={threadgateRecord}
               onShowLess={onShowLess}
               style={{marginTop: 'auto'}}

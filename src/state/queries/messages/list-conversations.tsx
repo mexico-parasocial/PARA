@@ -179,6 +179,11 @@ export function ListConvosProviderInner({
   useEffect(() => {
     const unsub = messagesBus.on(
       events => {
+        if (events.type === 'gap') {
+          debouncedRefetch()
+          debouncedInvalidateUnreadCounts()
+          return
+        }
         if (events.type !== 'logs') return
 
         // Any log batch may change unread state (new message, read, accept,

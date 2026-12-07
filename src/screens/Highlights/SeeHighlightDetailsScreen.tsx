@@ -11,7 +11,7 @@ import {type CommonNavigatorParams} from '#/lib/routes/types'
 import {type Highlight} from '#/lib/services/highlights'
 import {asSdkFacets} from '#/lib/strings/rich-text-helpers'
 import {type Shadow} from '#/state/cache/post-shadow'
-import {FeedFeedbackProvider, useFeedFeedback} from '#/state/feed-feedback'
+import {FeedFeedbackProvider, useFeedFeedback} from '#/features/feedFeedback'
 import {getAllHighlights} from '#/state/highlights/highlightStorage'
 import {
   type HighlightColor,
@@ -594,8 +594,6 @@ export function SeeHighlightDetailsScreen({route}: Props) {
               <PostMenuButton
                 testID="moreBtn"
                 post={post}
-                postFeedContext={undefined}
-                postReqId={undefined}
                 big={true}
                 record={record}
                 richText={richText}

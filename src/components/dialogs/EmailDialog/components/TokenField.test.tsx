@@ -1,6 +1,6 @@
 import {fireEvent, render, screen} from '@testing-library/react-native'
 
-import {TokenField} from './TokenField'
+import {isValidCode, TokenField} from './TokenField'
 
 jest.mock('@lingui/react', () => ({
   useLingui: () => ({_: (value: {message: string}) => value.message}),
@@ -42,7 +42,7 @@ describe('TokenField', () => {
     const onChangeText = jest.fn()
     render(<TokenField testID={TEST_ID} onChangeText={onChangeText} />)
     fireEvent.changeText(getInput(), 'abcde23456')
-    expect(onChangeText).toHaveBeenCalledWith('ABCDE-23456')
+    expect(onChangeText).toHaveBeenCalledWith('ABCDE23456')
   })
 
   it('keeps formatted input stable', () => {
@@ -52,20 +52,33 @@ describe('TokenField', () => {
     expect(onChangeText).toHaveBeenCalledWith('ABCDE-23456')
   })
 
-  it('strips characters outside the base32 alphabet', () => {
+  it('strips punctuation and spaces while preserving digits and the hyphen', () => {
     const onChangeText = jest.fn()
     render(<TokenField testID={TEST_ID} onChangeText={onChangeText} />)
     fireEvent.changeText(getInput(), 'a!b8c-9d e')
-    expect(onChangeText).toHaveBeenCalledWith('ABCDE')
+    expect(onChangeText).toHaveBeenCalledWith('AB8C-9DE')
   })
 
-  it('maps 0 and 1 to the letters O and I', () => {
+  it('preserves leading zeros while the authenticator code is entered', () => {
     const onChangeText = jest.fn()
     render(<TokenField testID={TEST_ID} onChangeText={onChangeText} />)
-    fireEvent.changeText(getInput(), 'e6kdf-jrk70')
-    expect(onChangeText).toHaveBeenCalledWith('E6KDF-JRK7O')
-    fireEvent.changeText(getInput(), '1bcde')
-    expect(onChangeText).toHaveBeenCalledWith('IBCDE')
+    for (const value of ['0', '01', '012', '0123', '01234', '012345']) {
+      fireEvent.changeText(getInput(), value)
+      expect(onChangeText).toHaveBeenLastCalledWith(value)
+    }
+  })
+
+  it('keeps a deleted separator out of the field', () => {
+    const onChangeText = jest.fn()
+    render(
+      <TokenField
+        testID={TEST_ID}
+        value="ABCDE-23456"
+        onChangeText={onChangeText}
+      />,
+    )
+    fireEvent.changeText(getInput(), 'ABCDE23456')
+    expect(onChangeText).toHaveBeenCalledWith('ABCDE23456')
   })
 
   it('keeps a hyphen typed after the first group', () => {
@@ -77,11 +90,11 @@ describe('TokenField', () => {
     expect(onChangeText).toHaveBeenCalledWith('ABCDE-F')
   })
 
-  it('drops a hyphen typed inside the first group', () => {
+  it('preserves a hyphen wherever it is entered', () => {
     const onChangeText = jest.fn()
     render(<TokenField testID={TEST_ID} onChangeText={onChangeText} />)
     fireEvent.changeText(getInput(), 'AB-')
-    expect(onChangeText).toHaveBeenCalledWith('AB')
+    expect(onChangeText).toHaveBeenCalledWith('AB-')
   })
 
   it('defaults autocomplete to off', () => {
@@ -133,13 +146,26 @@ describe('TokenField', () => {
     expect(getInput().props['aria-invalid']).toBeUndefined()
   })
 
-  it('flags a malformed full-length code independently', () => {
+  it('leaves invalid state to the caller', () => {
     render(<TokenField testID={TEST_ID} value="ABCDE-2345!" />)
-    expect(getInput().props['aria-invalid']).toBe(true)
+    expect(getInput().props['aria-invalid']).toBeUndefined()
   })
 
   it('does not flag an incomplete code', () => {
     render(<TokenField testID={TEST_ID} value="ABCDE-234" />)
     expect(getInput().props['aria-invalid']).toBeUndefined()
   })
+})
+
+describe('isValidCode', () => {
+  it.each(['ABCDE-23456', 'ABCDE23456', '012345'])('accepts %s', value => {
+    expect(isValidCode(value)).toBe(true)
+  })
+
+  it.each(['', 'AB-CD', 'ABCDE-2345', 'ABCDE--23456', 'ABC!234'])(
+    'rejects %s',
+    value => {
+      expect(isValidCode(value)).toBe(false)
+    },
+  )
 })

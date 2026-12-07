@@ -40,7 +40,7 @@ import {Button, ButtonText} from '#/components/Button'
 import {ChatIdentityPill} from '#/components/chat/ChatIdentityPill'
 import {EditBig_Stroke1_Corner0_Rounded as EditIcon} from '#/components/icons/EditBig'
 import {Text} from '#/components/Typography'
-import {IS_IOS} from '#/env'
+import {IS_NATIVE} from '#/env'
 import {type SectionRef} from './types'
 
 const ENTRY_TYPES: Array<{
@@ -154,7 +154,7 @@ export const ProfilePajareoSection = forwardRef<SectionRef, Props>(
     }))
 
     useEffect(() => {
-      if (IS_IOS && isFocused && scrollElRef.current) {
+      if (IS_NATIVE && isFocused && scrollElRef.current) {
         // @ts-ignore
         const nativeTag = findNodeHandle(scrollElRef.current)
         setScrollViewTag(nativeTag ?? null)

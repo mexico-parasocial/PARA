@@ -1397,6 +1397,24 @@ export type Events = {
   'blockedGeoOverlay:shown': {}
 
   // user dismisses the Atmosphere introduction banner
+  'atmosphere:tab:displayed': {
+    tab: 'discover' | 'activity' | 'explore' | 'apps'
+  }
+  'atmosphere:tab:duration': {
+    tab: 'discover' | 'activity' | 'explore' | 'apps'
+    durationMs: number
+  }
+  'atmosphere:content:impression': {
+    tab: 'activity' | 'explore'
+    collection: string
+  }
+  'atmosphere:section:impression': {tab: 'explore'; collection: string}
+  'atmosphere:content:press': {
+    tab: 'activity' | 'explore' | 'discover'
+    collection: string
+  }
+  'atmosphere:nux:impression': {}
+  'atmosphere:nux:learnMore': {}
   'atmosphere:nux:bannerDismissed': {}
 
   'geo:debug': {}
@@ -1516,13 +1534,21 @@ export type Events = {
   'profile:associated:germ:self-disconnect': {}
   'profile:associated:germ:self-reconnect': {}
 
+  'profile:pronouns:save':
+    | {action: 'remove'}
+    | {action: 'add' | 'edit'; source: 'preset' | 'combined' | 'custom'}
   'profile:links:click': {
+    profileDid: string
+    /** The record URI remains stable when the link is edited. */
+    linkUri: string | undefined
     domain: string
     supportProvider: string | undefined
     isOwnProfile: boolean
   }
   /** A profile showing links was viewed. */
   'profile:links:impression': {
+    profileDid: string
+    linkUris: string[]
     linkCount: number
     supportLinkCount: number
     isOwnProfile: boolean
@@ -1534,12 +1560,23 @@ export type Events = {
   /** Edit Profile was opened with the Links section available. */
   'profile:links:editorOpen': {linkCount: number}
   /** Logged once for every link actually added or removed. */
-  'profile:links:add': {domain: string; supportProvider: string | undefined}
-  'profile:links:remove': {domain: string; supportProvider: string | undefined}
-  /** A visitor continued past the leaving-app notice. */
-  'profile:links:preview': {
+  'profile:links:add': {
+    linkUri: string | undefined
     domain: string
     supportProvider: string | undefined
+  }
+  'profile:links:remove': {
+    linkUri: string | undefined
+    domain: string
+    supportProvider: string | undefined
+  }
+  /** A visitor continued past the leaving-app notice. */
+  'profile:links:preview': {
+    profileDid: string
+    linkUri: string | undefined
+    domain: string
+    supportProvider: string | undefined
+    isOwnProfile: boolean
   }
   'profile:links:rejected': {
     reason: 'safelink' | 'shortener' | 'insecure'

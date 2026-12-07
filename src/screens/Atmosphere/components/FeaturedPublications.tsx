@@ -3,11 +3,8 @@ import {useLingui} from '@lingui/react/macro'
 
 import {type AtmospherePublicationCardData} from '#/screens/Atmosphere/data/exploreData'
 import {atoms as a} from '#/alf'
-import {ExploreGallery} from './ExploreGallery'
 import {ExploreSectionHeader} from './ExploreSectionHeader'
 import {PublicationCard} from './PublicationCard'
-
-const CARD_WIDTH = 320
 
 export function FeaturedPublications({
   publications,
@@ -19,20 +16,11 @@ export function FeaturedPublications({
   if (!publications.length) return null
 
   return (
-    <View style={[a.gap_md]}>
+    <View testID="atmospherePublicationsGallery" style={[a.gap_md]}>
       <ExploreSectionHeader title={l`Featured publications`} />
-      <ExploreGallery
-        items={publications}
-        label={l`Featured publications`}
-        testID="atmospherePublicationsGallery"
-        renderItem={(publication, galleryFocus) => (
-          <PublicationCard
-            publication={publication}
-            width={CARD_WIDTH}
-            galleryFocus={galleryFocus}
-          />
-        )}
-      />
+      {publications.slice(0, 5).map(publication => (
+        <PublicationCard key={publication.id} publication={publication} />
+      ))}
     </View>
   )
 }

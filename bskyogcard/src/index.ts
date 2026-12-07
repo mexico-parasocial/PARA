@@ -4,7 +4,7 @@ import type http from 'node:http'
 import express from 'express'
 import promBundle from 'express-prom-bundle'
 import {createHttpTerminator, type HttpTerminator} from 'http-terminator'
-import {register} from 'prom-client'
+import {collectDefaultMetrics, Registry} from 'prom-client'
 
 import {type Config} from './config.js'
 import {AppContext} from './context.js'
@@ -22,25 +22,29 @@ export class CardService {
   public app: express.Application
   public ctx: AppContext
 
-  constructor(app: express.Application, ctx: AppContext) {
+  readonly registry: Registry
+
+  constructor(app: express.Application, ctx: AppContext, registry: Registry) {
+    this.registry = registry
     this.app = app
     this.ctx = ctx
   }
 
-  static async create(cfg: Config): Promise<CardService> {
+  static async create(cfg: Config, workerSlot = 0): Promise<CardService> {
     let app = express()
 
     const ctx = await AppContext.fromConfig(cfg)
 
-    // Add Prometheus middleware for automatic HTTP instrumentation
+    const registry = new Registry()
+    registry.setDefaultLabels({worker: String(workerSlot)})
+    collectDefaultMetrics({register: registry})
+
     const metricsMiddleware = promBundle({
       includeMethod: true,
       includePath: true,
       includeStatusCode: true,
-      includeUp: true,
-      promClient: {
-        collectDefaultMetrics: {},
-      },
+      includeUp: false,
+      promRegistry: registry,
 
       autoregister: false,
       normalizePath: req => {
@@ -58,10 +62,10 @@ export class CardService {
     app = routes(ctx, app)
     app.use(errorHandler)
 
-    return new CardService(app, ctx)
+    return new CardService(app, ctx, registry)
   }
 
-  async start() {
+  async start({serveMetrics = true} = {}) {
     // Start main application server
     this.server = this.app.listen(this.ctx.cfg.service.port)
     this.server.keepAliveTimeout = 90000
@@ -70,12 +74,13 @@ export class CardService {
       gracefulTerminationTimeout: 15000, // 15s timeout for in-flight requests
     })
     await events.once(this.server, 'listening')
+    if (!serveMetrics) return
 
     // Start separate metrics server
     const metricsApp = express()
     metricsApp.get('/metrics', async (_req, res) => {
-      res.set('Content-Type', register.contentType)
-      res.end(await register.metrics())
+      res.set('Content-Type', this.registry.contentType)
+      res.end(await this.registry.metrics())
     })
 
     this.metricsServer = metricsApp.listen(this.ctx.cfg.service.metricsPort)

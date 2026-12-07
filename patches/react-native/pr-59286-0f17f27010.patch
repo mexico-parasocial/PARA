@@ -1,0 +1,24 @@
+diff --git a/ReactAndroid/src/main/java/com/facebook/react/views/scroll/ReactHorizontalScrollView.kt b/ReactAndroid/src/main/java/com/facebook/react/views/scroll/ReactHorizontalScrollView.kt
+--- a/ReactAndroid/src/main/java/com/facebook/react/views/scroll/ReactHorizontalScrollView.kt
++++ b/ReactAndroid/src/main/java/com/facebook/react/views/scroll/ReactHorizontalScrollView.kt
+@@ -742,3 +742,3 @@
+     val action = ev.actionMasked
+-    if (action == MotionEvent.ACTION_UP && dragging) {
++    if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) && dragging) {
+       ReactScrollViewHelper.updateFabricScrollState(this)
+diff --git a/ReactAndroid/src/main/java/com/facebook/react/views/scroll/ReactNestedScrollView.kt b/ReactAndroid/src/main/java/com/facebook/react/views/scroll/ReactNestedScrollView.kt
+--- a/ReactAndroid/src/main/java/com/facebook/react/views/scroll/ReactNestedScrollView.kt
++++ b/ReactAndroid/src/main/java/com/facebook/react/views/scroll/ReactNestedScrollView.kt
+@@ -600,3 +600,3 @@
+     val action = ev.actionMasked
+-    if (action == MotionEvent.ACTION_UP && dragging) {
++    if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) && dragging) {
+       ReactScrollViewHelper.updateFabricScrollState(this)
+diff --git a/ReactAndroid/src/main/java/com/facebook/react/views/scroll/ReactScrollView.kt b/ReactAndroid/src/main/java/com/facebook/react/views/scroll/ReactScrollView.kt
+--- a/ReactAndroid/src/main/java/com/facebook/react/views/scroll/ReactScrollView.kt
++++ b/ReactAndroid/src/main/java/com/facebook/react/views/scroll/ReactScrollView.kt
+@@ -592,3 +592,3 @@
+     val action = ev.actionMasked
+-    if (action == MotionEvent.ACTION_UP && dragging) {
++    if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) && dragging) {
+       ReactScrollViewHelper.updateFabricScrollState(this)

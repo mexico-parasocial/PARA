@@ -36,6 +36,7 @@ The icons in this directory are the marks of third-party services that appear in
 | `PixivFanbox.svg` | [pixivFANBOX](https://www.fanbox.cc) |
 | `Redbubble.svg` | [Redbubble](https://www.redbubble.com) |
 | `Skeb.svg` | [Skeb](https://skeb.jp) |
+| `Streamplace.svg` | [Aquareum Inc.](https://stream.place) |
 | `Stripe.svg` | [Stripe](https://stripe.com) |
 | `Substack.svg` | [Substack](https://substack.com) |
 | `SubscribeStar.svg` | [SubscribeStar](https://www.subscribestar.com) |

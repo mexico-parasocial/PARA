@@ -2224,8 +2224,8 @@ msgstr "Actividad"
 #. Tab label in Notifications that shows new posts from accounts you get activity notifications for. Space is tight, so keep it as short as possible.
 #: src/screens/Notifications/index.tsx:159
 msgctxt "notifications tab"
-msgid "Activity"
-msgstr ""
+msgid "Post alerts"
+msgstr "Alertas de publicaciones"
 
 #: src/screens/Map/CivicHeatToggle.tsx:36
 msgid "Activity density, {pointCount} located in the loaded results"

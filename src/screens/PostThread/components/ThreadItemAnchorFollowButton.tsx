@@ -18,6 +18,7 @@ import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/
 import * as Toast from '#/components/Toast'
 import {IS_IOS} from '#/env'
 import {app} from '#/lexicons'
+import {useFeedItemFeedback} from '#/features/feedFeedback'
 import {GrowthHack} from './GrowthHack'
 
 export function ThreadItemAnchorFollowButton({
@@ -106,11 +107,14 @@ function PostThreadFollowBtnLoaded({
     }
   }, [isFollowing, wasFollowing, navigation])
 
+  const {item: feedItem, send} = useFeedItemFeedback()
   const onPress = useCallback(() => {
     if (!isFollowing) {
       requireAuth(async () => {
         try {
           await queueFollow()
+          if (feedItem?.authorDid === profile.did)
+            send('app.bsky.feed.defs#interactionFollow')
         } catch (e: unknown) {
           const isAbortError = e instanceof Error && e.name === 'AbortError'
           if (!isAbortError) {
@@ -136,7 +140,16 @@ function PostThreadFollowBtnLoaded({
         }
       })
     }
-  }, [isFollowing, requireAuth, queueFollow, _, queueUnfollow])
+  }, [
+    isFollowing,
+    requireAuth,
+    queueFollow,
+    _,
+    queueUnfollow,
+    feedItem,
+    profile.did,
+    send,
+  ])
 
   if (!showFollowBtn) return null
 

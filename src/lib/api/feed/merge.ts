@@ -15,7 +15,11 @@ import {
   type FeedAPIResponse,
   type ReasonFeedSource,
 } from './types'
-import {createBskyTopicsHeader, isPARAOwnedFeed} from './utils'
+import {
+  createBskyFeedHeaders,
+  createBskyOwnedFeedHeaders,
+  isPARAOwnedFeed,
+} from './utils'
 
 const REQUEST_WAIT_MS = 500 // 500ms
 const POST_AGE_CUTOFF = 60e3 * 60 * 24 // 24hours
@@ -325,8 +329,9 @@ class MergeFeedSource_Custom extends MergeFeedSource {
         },
         {
           headers: {
+            ...createBskyFeedHeaders(this.feedUri),
             ...(isBlueskyOwned
-              ? createBskyTopicsHeader(this.userInterests)
+              ? createBskyOwnedFeedHeaders(this.userInterests)
               : {}),
             'Accept-Language': contentLangs,
           },

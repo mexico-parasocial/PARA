@@ -14,11 +14,13 @@ import {useInitialNumToRender} from '#/lib/hooks/useInitialNumToRender'
 import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {usePostViewTracking} from '#/lib/hooks/usePostViewTracking'
+import {useSetPostTitle} from '#/lib/hooks/useSetPostTitle'
 import {
   FeedFeedbackProvider,
-  type StateContext as FeedFeedbackStateContext,
+  FeedItemProvider,
+  repostVia,
   useFeedFeedback,
-} from '#/state/feed-feedback'
+} from '#/features/feedFeedback'
 import {type ThreadViewOption} from '#/state/queries/preferences/useThreadPreferences'
 import {
   PostThreadContextProvider,
@@ -28,7 +30,7 @@ import {
 import {useSession} from '#/state/session'
 import {type OnPostSuccessData} from '#/state/shell/composer'
 import {useShellLayout} from '#/state/shell/shell-layout'
-import {useUnstablePostSource} from '#/state/unstable-post-source'
+import {usePostSource} from '#/features/feedFeedback/postSource'
 import {List, type ListMethods} from '#/view/com/util/List'
 import {HeaderDropdown} from '#/screens/PostThread/components/HeaderDropdown'
 import {ThreadComposePrompt} from '#/screens/PostThread/components/ThreadComposePrompt'
@@ -60,20 +62,17 @@ import {IS_NATIVE} from '#/env'
 
 const PARENT_CHUNK_SIZE = IS_NATIVE ? 5 : 20
 const CHILDREN_CHUNK_SIZE = 50
-const analyticsOnlyOnItemSeen: FeedFeedbackStateContext['onItemSeen'] = () => {}
-const analyticsOnlySendInteraction: FeedFeedbackStateContext['sendInteraction'] =
-  () => {}
-
 export function PostThread({uri}: {uri: string}) {
   const ax = useAnalytics()
   const {gtMobile} = useBreakpoints()
   const {hasSession} = useSession()
   const initialNumToRender = useInitialNumToRender()
   const {height: windowHeight} = useWindowDimensions()
-  const anchorPostSource = useUnstablePostSource(uri)
+  const anchorPostSource = usePostSource(uri)
   const feedFeedback = useFeedFeedback(
     anchorPostSource?.feedSourceInfo,
     hasSession,
+    'thread',
   )
 
   /*
@@ -90,6 +89,8 @@ export function PostThread({uri}: {uri: string}) {
     }
     return {hasParents}
   }, [thread.data.items])
+
+  useSetPostTitle(anchor?.value.post.author)
 
   // Track post:view event when anchor post is viewed
   const seenPostUriRef = useRef<string | null>(null)
@@ -150,6 +151,7 @@ export function PostThread({uri}: {uri: string}) {
         event: 'app.bsky.feed.defs#interactionReply',
         feedContext: anchorPostSource.post.feedContext,
         reqId: anchorPostSource.post.reqId,
+        via: repostVia(anchorPostSource.post.reason),
       })
     }
   })
@@ -464,12 +466,24 @@ export function PostThread({uri}: {uri: string}) {
                 ref={anchorRef}
                 onLayout={() => setDeferParents(false)}
               />
-              <ThreadItemAnchor
-                item={item}
-                threadgateRecord={thread.data.threadgate?.record ?? undefined}
-                onPostSuccess={optimisticOnPostReply}
-                postSource={anchorPostSource}
-              />
+              <FeedItemProvider
+                value={
+                  anchorPostSource
+                    ? {
+                        uri: item.value.post.uri,
+                        authorDid: item.value.post.author.did,
+                        feedContext: anchorPostSource.post.feedContext,
+                        reqId: anchorPostSource.post.reqId,
+                        via: repostVia(anchorPostSource.post.reason),
+                      }
+                    : undefined
+                }>
+                <ThreadItemAnchor
+                  item={item}
+                  threadgateRecord={thread.data.threadgate?.record ?? undefined}
+                  onPostSuccess={optimisticOnPostReply}
+                />
+              </FeedItemProvider>
             </View>
           )
         } else {
@@ -577,8 +591,7 @@ export function PostThread({uri}: {uri: string}) {
           onRetry={thread.actions.refetch}
         />
       ) : (
-        <AnalyticsOnlyFeedFeedbackProvider
-          feedDescriptor={feedFeedback.feedDescriptor}>
+        <FeedFeedbackProvider value={feedFeedback}>
           <List
             ref={listRef}
             data={deferredSlices}
@@ -641,7 +654,7 @@ export function PostThread({uri}: {uri: string}) {
              */
             updateCellsBatchingPeriod={100}
           />
-        </AnalyticsOnlyFeedFeedbackProvider>
+        </FeedFeedbackProvider>
       )}
 
       {!gtMobile && canReply && hasSession && (
@@ -649,36 +662,6 @@ export function PostThread({uri}: {uri: string}) {
       )}
     </PostThreadContextProvider>
   )
-}
-
-function AnalyticsOnlyFeedFeedbackProvider({
-  children,
-  feedDescriptor,
-}: React.PropsWithChildren<{
-  feedDescriptor: FeedFeedbackStateContext['feedDescriptor']
-}>) {
-  /*
-   * Non-anchor posts (parents and replies) are not the post the user tapped
-   * from a feed, so they should not report feed interactions. But they should
-   * still carry the originating feedDescriptor for analytics, so events like
-   * post:clickQuotePost can be attributed to the feed the thread was opened
-   * from. This inert context value provides feedDescriptor while keeping
-   * interaction reporting disabled (enabled: false makes sendInteraction and
-   * onItemSeen no-ops). The anchor renders its own full provider that nests
-   * inside and overrides this for its subtree.
-   */
-  const value = useMemo<FeedFeedbackStateContext>(
-    () => ({
-      enabled: false,
-      onItemSeen: analyticsOnlyOnItemSeen,
-      sendInteraction: analyticsOnlySendInteraction,
-      feedDescriptor,
-      feedSourceInfo: undefined,
-    }),
-    [feedDescriptor],
-  )
-
-  return <FeedFeedbackProvider value={value}>{children}</FeedFeedbackProvider>
 }
 
 function MobileComposePrompt({onPressReply}: {onPressReply: () => unknown}) {

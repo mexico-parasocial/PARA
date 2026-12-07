@@ -8,37 +8,29 @@ export function linkWarningContents(
     link: string
   },
 ): string {
-  const continueButton =
-    opts.type === 'warn'
-      ? `<a class="button secondary" href="${escapeHTML(opts.link)}">${req.__('Continue Anyway')}</a>`
-      : ''
+  const warn = opts.type === 'warn'
+  const destination = escapeHTML(opts.link)
+  const title = req.__(warn ? 'Warning' : 'Blocked Link')
+  const message = req.__(
+    warn
+      ? 'This link may violate PARA’s Community Guidelines. Proceed with caution.'
+      : 'This link has been disabled because it violates PARA’s Community Guidelines.',
+  )
 
   return `
-    <div class="warning-icon">⚠️</div>
-    <h1>
-      ${
-        opts.type === 'warn'
-          ? req.__('Potentially Dangerous Link')
-          : req.__('Blocked Link')
-      }
-    </h1>
-    <p class="warning-text">
-      ${
-        opts.type === 'warn'
-          ? req.__(
-              'This link may be malicious. You should proceed at your own risk.',
-            )
-          : req.__(
-              'This link has been identified as malicious and has blocked for your safety.',
-            )
-      }
-    </p>
+    <div class="warning-icon" aria-hidden="true">⚠️</div>
+    <h1>${escapeHTML(title)}</h1>
+    <p class="warning-text">${escapeHTML(message)}</p>
     <div class="blocked-site">
-      <p class="site-url">${escapeHTML(opts.link)}</p>
+      <p class="site-url">${destination}</p>
     </div>
     <div class="button-group">
-      ${continueButton}
-      <a class="button primary" href="/">${req.__('Return to PARA')}</a>
+      <a class="button primary" href="/">${escapeHTML(req.__('Return to PARA'))}</a>
+      ${
+        warn
+          ? `<a class="button secondary" rel="noreferrer" href="${destination}">${escapeHTML(req.__('Continue Anyway'))}</a>`
+          : ''
+      }
     </div>
   `
 }

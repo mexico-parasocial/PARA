@@ -22,6 +22,9 @@ export function ComposerReplyTo({replyTo}: {replyTo: ComposerOptsPostRef}) {
   const t = useTheme()
   const {_} = useLingui()
   const {embed} = replyTo
+  const pronouns = replyTo.moderation?.ui('profileView').blur
+    ? undefined
+    : replyTo.author.pronouns?.trim()
 
   const [showFull, setShowFull] = useState(false)
 

@@ -12,11 +12,13 @@ export function OfficialThreadPollSummary({
   communityUri,
   slug,
   canOrganize,
+  showRoundDetails = false,
 }: {
   uri: string
   communityUri: string
   slug: string
   canOrganize: boolean
+  showRoundDetails?: boolean
 }) {
   const t = useTheme()
   const {i18n} = useLingui()
@@ -63,6 +65,13 @@ export function OfficialThreadPollSummary({
           </>
         ) : null}
       </Text>
+      {showRoundDetails &&
+      poll.description &&
+      poll.description !== poll.title ? (
+        <Text style={a.text_sm} emoji>
+          {poll.description}
+        </Text>
+      ) : null}
       {outcome ? (
         <OfficialThreadOutcome
           pollUri={uri}
@@ -85,6 +94,15 @@ export function OfficialThreadPollSummary({
               Participants: {i18n.number(outcome.totalParticipants)}
             </Trans>
           </Text>
+          {showRoundDetails
+            ? poll.optionSummary.map(option => (
+                <Text key={option.optionIndex} style={a.text_sm} emoji>
+                  <Trans>
+                    {option.label} · {i18n.number(option.votes)} votes
+                  </Trans>
+                </Text>
+              ))
+            : null}
         </>
       ) : closed ? (
         <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>

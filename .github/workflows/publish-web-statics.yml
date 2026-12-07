@@ -1,0 +1,143 @@
+name: publish-web-statics
+run-name: publish-web-statics ${{ inputs.sha }}
+
+# Builds the web app and publishes its statics to S3 under <commit SHA>/, so
+# bskyweb can serve them by setting BSKY_APP_VERSION to that SHA. Publishing
+# doesn't deploy anything.
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        type: string
+        description: Full 40-character commit SHA of the release source
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: >-
+      github.repository == 'mexico-parasocial/PARA' &&
+      vars.PARA_WEB_STATICS_ROLE != '' &&
+      vars.PARA_WEB_STATICS_BUCKET != '' &&
+      vars.PARA_WEB_STATICS_REGION != '' &&
+      vars.PARA_DOMAIN != ''
+    runs-on: ubuntu-latest
+    # id-token: write lets this job mint an OIDC token to assume the publish role
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Validate source SHA
+        env:
+          SOURCE_SHA: ${{ inputs.sha }}
+        run: |
+          if [[ ! "$SOURCE_SHA" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "::error::sha must be a full 40-character commit SHA"
+            exit 1
+          fi
+
+      # Temporary until fixed runner images roll out:
+      # https://github.com/actions/runner-images/issues/15018
+      - name: Update Ubuntu CA certificates
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install --only-upgrade --no-install-recommends -y ca-certificates
+
+      - name: ⬇️ Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+
+      - name: Resolve build source
+        id: source
+        run: |
+          echo "Building source: $(git rev-parse HEAD)"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "version=$(jq -r '.version' package.json)" >> "$GITHUB_OUTPUT"
+
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - name: 🔧 Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: package.json
+          cache: pnpm
+
+      - name: ⚙️ Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: 🔤 Compile translations
+        uses: $/.github/actions/compile-i18n
+
+      # Same values the bskyweb image build writes (see Dockerfile), so the
+      # published statics match what that image would embed
+      - name: ✏️ Write environment variables
+        env:
+          PARA_DOMAIN: ${{ vars.PARA_DOMAIN }}
+          EXPO_PUBLIC_DEFAULT_SERVICE: ${{ vars.EXPO_PUBLIC_DEFAULT_SERVICE }}
+          EXPO_PUBLIC_BLUESKY_PROXY_DID: ${{ vars.EXPO_PUBLIC_BLUESKY_PROXY_DID }}
+          EXPO_PUBLIC_CHAT_PROXY_DID: ${{ vars.EXPO_PUBLIC_CHAT_PROXY_DID }}
+          EXPO_PUBLIC_M8_BROKER_URL: ${{ vars.EXPO_PUBLIC_M8_BROKER_URL }}
+          EXPO_PUBLIC_MATRIX_BRIDGE_URL: ${{ vars.EXPO_PUBLIC_MATRIX_BRIDGE_URL }}
+          EXPO_PUBLIC_MATRIX_IDP_URL: ${{ vars.EXPO_PUBLIC_MATRIX_IDP_URL }}
+          EXPO_PUBLIC_MATRIX_PUSH_GATEWAY_URL: ${{ vars.EXPO_PUBLIC_MATRIX_PUSH_GATEWAY_URL }}
+          EXPO_PUBLIC_MATRIX_DMS: ${{ vars.EXPO_PUBLIC_MATRIX_DMS }}
+          EXPO_PUBLIC_CHAT_ENABLED: ${{ vars.EXPO_PUBLIC_CHAT_ENABLED }}
+          SHA: ${{ steps.source.outputs.sha }}
+          VERSION: ${{ steps.source.outputs.version }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: |
+          {
+            echo "EXPO_PUBLIC_ENV=production"
+            echo "EXPO_PUBLIC_RELEASE_VERSION=$VERSION"
+            echo "EXPO_PUBLIC_BUNDLE_IDENTIFIER=$SHA"
+            echo "EXPO_PUBLIC_BUNDLE_DATE=$(date -u +"%y%m%d%H")"
+            echo "EXPO_PUBLIC_SENTRY_DSN=$SENTRY_DSN"
+            echo "EXPO_PUBLIC_DEFAULT_SERVICE=${EXPO_PUBLIC_DEFAULT_SERVICE:-https://pds.$PARA_DOMAIN}"
+            echo "EXPO_PUBLIC_BLUESKY_PROXY_DID=${EXPO_PUBLIC_BLUESKY_PROXY_DID:-did:web:appview.$PARA_DOMAIN}"
+            echo "EXPO_PUBLIC_M8_BROKER_URL=${EXPO_PUBLIC_M8_BROKER_URL:-https://m8.$PARA_DOMAIN}"
+            echo "EXPO_PUBLIC_MATRIX_BRIDGE_URL=${EXPO_PUBLIC_MATRIX_BRIDGE_URL:-https://bridge.$PARA_DOMAIN}"
+            echo "EXPO_PUBLIC_MATRIX_IDP_URL=${EXPO_PUBLIC_MATRIX_IDP_URL:-https://idp.$PARA_DOMAIN}"
+            echo "EXPO_PUBLIC_MATRIX_PUSH_GATEWAY_URL=${EXPO_PUBLIC_MATRIX_PUSH_GATEWAY_URL:-https://bridge.$PARA_DOMAIN/_matrix/push/v1/notify}"
+            for key in EXPO_PUBLIC_CHAT_PROXY_DID EXPO_PUBLIC_MATRIX_DMS EXPO_PUBLIC_CHAT_ENABLED; do
+              if [[ -n "${!key}" ]]; then
+                printf '%s=%s\n' "$key" "${!key}"
+              fi
+            done
+          } > .env
+
+      # post-web-build.js writes the statics into bskyweb/static/ and the
+      # template fragments into bskyweb/templates/, and uploads source maps
+      - name: 🏗️ Build web
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+          GOOGLE_MAPS_IOS_API_KEY: ${{ secrets.GOOGLE_MAPS_IOS_API_KEY }}
+          GOOGLE_MAPS_ANDROID_API_KEY: ${{ secrets.GOOGLE_MAPS_ANDROID_API_KEY }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_RELEASE: com.para.app@${{ steps.source.outputs.version }}
+          SENTRY_DIST: ${{ steps.source.outputs.sha }}
+        run: pnpm build-web
+
+      - name: ☁️ Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        with:
+          role-to-assume: ${{ vars.PARA_WEB_STATICS_ROLE }}
+          aws-region: ${{ vars.PARA_WEB_STATICS_REGION }}
+
+      # --no-overwrite (AWS CLI 2.33+) skips files that already exist, and the
+      # bucket rejects overwrites anyway, so re-running completes a publish
+      # that failed halfway. The fragments go last, so a folder that has them
+      # is complete.
+      - name: 🚀 Publish to S3
+        env:
+          DEST: s3://${{ vars.PARA_WEB_STATICS_BUCKET }}/${{ steps.source.outputs.sha }}
+        run: |
+          aws s3 cp bskyweb/static/_expo "$DEST/_expo" --recursive --no-overwrite --only-show-errors
+          aws s3 cp bskyweb/static/assets "$DEST/assets" --recursive --no-overwrite --only-show-errors
+          aws s3 cp bskyweb/templates/scripts.html "$DEST/scripts.html" --no-overwrite --only-show-errors
+          aws s3 cp bskyweb/templates/fonts.html "$DEST/fonts.html" --no-overwrite --only-show-errors
+          echo "Published $DEST"

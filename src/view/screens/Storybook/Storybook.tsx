@@ -27,6 +27,7 @@ import {NewPostsPill} from './NewPostsPill'
 import {Notifications} from './Notifications'
 import {Settings} from './Settings'
 import {Shadows} from './Shadows'
+import {SharePlatforms} from './SharePlatforms'
 import {Spacing} from './Spacing'
 import {Theming} from './Theming'
 import {Toasts} from './Toasts'
@@ -135,6 +136,7 @@ export default function Storybook() {
             <Shadows />
             <Icons />
             <Links />
+            <SharePlatforms />
             <Tooltips />
             <Dialogs />
             <Menus />

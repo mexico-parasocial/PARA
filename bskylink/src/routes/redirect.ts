@@ -74,7 +74,7 @@ export default function (ctx: AppContext, app: Express) {
               break
             case 'block':
               html = linkWarningLayout(
-                'Blocked Link Warning',
+                req.__('Blocked Link'),
                 linkWarningContents(req, {
                   type: 'block',
                   link: url.href,
@@ -86,7 +86,7 @@ export default function (ctx: AppContext, app: Express) {
               break
             case 'warn':
               html = linkWarningLayout(
-                'Malicious Link Warning',
+                req.__('Warning'),
                 linkWarningContents(req, {
                   type: 'warn',
                   link: url.href,

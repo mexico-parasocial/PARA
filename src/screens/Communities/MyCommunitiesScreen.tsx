@@ -62,7 +62,9 @@ function getRoleLabel(board: CommunityBoardView): string {
 const TABS = ['All', 'Party', '9th', 'States'] as const
 type Tab = (typeof TABS)[number]
 
-export function MyCommunitiesScreen() {
+export function MyCommunitiesScreen({embedded = false}: {embedded?: boolean}) {
+  const Container = embedded ? View : Layout.Screen
+  const Center = embedded ? View : Layout.Center
   const t = useTheme()
   const navigation = useNavigation<NavigationProp<DataTabNavigatorParams>>()
   const [activeTab, setActiveTab] = useState<Tab>('All')
@@ -168,51 +170,55 @@ export function MyCommunitiesScreen() {
     })
 
   return (
-    <Layout.Screen testID="myCommunitiesScreen">
-      <Layout.Header.Outer noBottomBorder>
-        <Layout.Header.BackButton />
-        <Layout.Header.Content>
-          <Layout.Header.TitleText>
-            <Trans>My Communities</Trans>
-          </Layout.Header.TitleText>
-        </Layout.Header.Content>
-      </Layout.Header.Outer>
+    <Container testID="myCommunitiesScreen" style={a.flex_1}>
+      {!embedded ? (
+        <Layout.Header.Outer noBottomBorder>
+          <Layout.Header.BackButton />
+          <Layout.Header.Content>
+            <Layout.Header.TitleText>
+              <Trans>My Communities</Trans>
+            </Layout.Header.TitleText>
+          </Layout.Header.Content>
+        </Layout.Header.Outer>
+      ) : null}
 
-      <Layout.Center style={a.flex_1}>
+      <Center style={a.flex_1}>
         <ScrollView
           style={styles.container}
           contentContainerStyle={styles.content}
-          stickyHeaderIndices={[0, 1]}>
+          stickyHeaderIndices={embedded ? [0] : [0, 1]}>
           {/* Search Bar */}
-          <View style={[styles.searchBar, t.atoms.bg]}>
-            <View>
-              <View
-                style={[
-                  styles.searchInputWrapper,
-                  {backgroundColor: t.palette.contrast_25},
-                ]}>
-                <SearchIcon
-                  size="sm"
-                  fill={t.palette.contrast_300}
-                  style={{marginRight: 8}}
-                />
-                <TextInput
-                  placeholder="Search your communities"
-                  value={searchQuery}
-                  onChangeText={setSearchQuery}
-                  style={[styles.searchInput, t.atoms.text]}
-                  placeholderTextColor={t.palette.contrast_500}
-                  keyboardAppearance={t.name === 'light' ? 'light' : 'dark'}
-                  returnKeyType="search"
-                  clearButtonMode="while-editing"
-                  autoCorrect={false}
-                  autoCapitalize="none"
-                  accessibilityLabel="Search communities"
-                  accessibilityHint="Searches your affiliations and joined geographic communities"
-                />
+          {!embedded ? (
+            <View style={[styles.searchBar, t.atoms.bg]}>
+              <View>
+                <View
+                  style={[
+                    styles.searchInputWrapper,
+                    {backgroundColor: t.palette.contrast_25},
+                  ]}>
+                  <SearchIcon
+                    size="sm"
+                    fill={t.palette.contrast_300}
+                    style={{marginRight: 8}}
+                  />
+                  <TextInput
+                    placeholder="Search your communities"
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                    style={[styles.searchInput, t.atoms.text]}
+                    placeholderTextColor={t.palette.contrast_500}
+                    keyboardAppearance={t.name === 'light' ? 'light' : 'dark'}
+                    returnKeyType="search"
+                    clearButtonMode="while-editing"
+                    autoCorrect={false}
+                    autoCapitalize="none"
+                    accessibilityLabel="Search communities"
+                    accessibilityHint="Searches your affiliations and joined geographic communities"
+                  />
+                </View>
               </View>
             </View>
-          </View>
+          ) : null}
 
           {/* Tab Bar */}
           <View style={[styles.tabBar, t.atoms.bg]}>
@@ -393,8 +399,8 @@ export function MyCommunitiesScreen() {
             )}
           </View>
         </ScrollView>
-      </Layout.Center>
-    </Layout.Screen>
+      </Center>
+    </Container>
   )
 }
 

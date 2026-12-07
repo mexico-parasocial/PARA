@@ -66,6 +66,10 @@
         "quoteCount": {
           "type": "integer"
         },
+        "viewCount": {
+          "type": "integer",
+          "description": "Approximate number of times the post has been viewed. Only included in authenticated responses to the post's author when eligible to see the count. Counts less than 100 are omitted."
+        },
         "replyCount": {
           "type": "integer"
         },
@@ -157,14 +161,33 @@
             "app.bsky.feed.defs#interactionLike",
             "app.bsky.feed.defs#interactionRepost",
             "app.bsky.feed.defs#interactionReply",
+            "app.bsky.feed.defs#interactionFollow",
             "app.bsky.feed.defs#interactionQuote",
-            "app.bsky.feed.defs#interactionShare"
+            "app.bsky.feed.defs#interactionShare",
+            "app.bsky.feed.defs#interactionUnspecced"
+          ]
+        },
+        "via": {
+          "type": "ref",
+          "ref": "com.atproto.repo.strongRef"
+        },
+        "viewContext": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "The view in which the interaction occurred.",
+          "knownValues": [
+            "feed",
+            "thread"
           ]
         },
         "reqId": {
           "type": "string",
           "maxLength": 100,
           "description": "Unique identifier per request that may be passed back alongside interactions."
+        },
+        "payload": {
+          "type": "unknown",
+          "description": "Additional data for the interaction, with an application-defined structure."
         },
         "feedContext": {
           "type": "string",
@@ -500,6 +523,14 @@
     "interactionQuote": {
       "type": "token",
       "description": "User quoted the feed item"
+    },
+    "interactionUnspecced": {
+      "type": "token",
+      "description": "Application-defined interaction with the feed item"
+    },
+    "interactionFollow": {
+      "type": "token",
+      "description": "The user followed the author of the feed item."
     },
     "interactionReply": {
       "type": "token",

@@ -40,6 +40,7 @@ export function TabPills({
   dragProgress,
   onSelectTab,
   contentContainerStyle,
+  getAccessibilityHint,
   gutterWidth = tokens.space.lg,
 }: {
   tabs: TabPillItem[]
@@ -47,6 +48,7 @@ export function TabPills({
   dragProgress: SharedValue<number>
   onSelectTab: (tab: string) => void
   contentContainerStyle?: StyleProp<ViewStyle>
+  getAccessibilityHint?: (tab: TabPillItem) => string
   gutterWidth?: number
 }) {
   const t = useTheme()
@@ -248,6 +250,10 @@ export function TabPills({
                   tabRefs.current[index] = element
                 }}
                 tab={tab}
+                accessibilityHint={
+                  getAccessibilityHint?.(tab) ??
+                  l`Shows ${tab.label} notifications`
+                }
                 index={index}
                 active={tab.key === selectedTab}
                 onSelectTab={handleSelectTab}
@@ -386,12 +392,14 @@ export function TabPills({
 
 function TabPill({
   elementRef,
+  accessibilityHint,
   tab,
   active,
   index,
   onSelectTab,
 }: {
   elementRef: React.Ref<React.ComponentRef<typeof View>>
+  accessibilityHint: string
   tab: TabPillItem
   active: boolean
   index: number
@@ -405,7 +413,7 @@ function TabPill({
         accessibilityLabel={
           active ? l`${tab.label} tab, selected` : l`Select ${tab.label} tab`
         }
-        accessibilityHint={l`Shows ${tab.label} notifications`}
+        accessibilityHint={accessibilityHint}
         accessibilityRole="tab"
         accessibilityState={{selected: active}}
         onPress={() => onSelectTab(index)}
