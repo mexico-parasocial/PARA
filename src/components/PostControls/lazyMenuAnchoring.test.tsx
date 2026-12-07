@@ -87,10 +87,17 @@ jest.mock('#/components/icons/ArrowShareRight', () => ({
 jest.mock('#/components/PostControls/util', () => ({
   useFormatPostStatCount: () => String,
 }))
+jest.mock('#/state/queries/post', () => ({precachePost: jest.fn()}))
+jest.mock('#/state/session', () => ({useSession: jest.fn(), useRequireAuth: jest.fn()}))
+jest.mock('#/components/Dialog', () => ({useDialogControl: () => ({open: jest.fn()})}))
+jest.mock('#/components/ShareDialog/ShareSheet', () => ({ShareSheet: () => null}))
+jest.mock('#/components/PostControls/BookmarkButton', () => ({usePostBookmark: jest.fn()}))
+jest.mock('#/components/Button', () => ({Button: () => null, ButtonText: () => null}))
+jest.mock('#/components/Typography', () => ({Text: () => null}))
 jest.mock('#/analytics', () => ({
   useAnalytics: () => ({metric: jest.fn()}),
 }))
-jest.mock('#/state/feed-feedback', () => ({
+jest.mock('#/features/feedFeedback', () => ({
   useFeedFeedbackContext: () => ({feedDescriptor: undefined}),
 }))
 jest.mock('#/lib/routes/links', () => ({makeProfileLink: jest.fn()}))
@@ -123,8 +130,6 @@ describe('lazy post menu anchoring', () => {
       <PostMenuButton
         testID="post"
         post={post as never}
-        postFeedContext={undefined}
-        postReqId={undefined}
         record={{} as never}
         richText={{} as never}
         timestamp="2026-09-27T00:00:00.000Z"

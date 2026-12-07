@@ -1,15 +1,21 @@
+import {useContext} from 'react'
 import {View} from 'react-native'
 import {Image} from 'expo-image'
 import {LinearGradient} from 'expo-linear-gradient'
-import {useLingui} from '@lingui/react/macro'
+import {Trans, useLingui} from '@lingui/react/macro'
 
 import {type AtmosphereAppCardData} from '#/screens/Atmosphere/data/exploreData'
 import {atoms as a, utils} from '#/alf'
-import {Link} from '#/components/Link'
+import {AtmosphereMetricsContext} from '#/screens/Atmosphere/metrics'
+import {isModifiedClickEvent, Link} from '#/components/Link'
+import * as Dialog from '#/components/Dialog'
 import {Text} from '#/components/Typography'
 
 export function AppCard({app}: {app: AtmosphereAppCardData}) {
+  const metric = useContext(AtmosphereMetricsContext)
   const {t: l} = useLingui()
+  const control = Dialog.useDialogControl()
+  const hasWebsite = app.href.startsWith('https://')
 
   return (
     <View
@@ -42,7 +48,18 @@ export function AppCard({app}: {app: AtmosphereAppCardData}) {
       ) : undefined}
       <Link
         to={app.href}
-        label={l`Open ${app.title}`}
+        onPress={event => {
+          metric?.('atmosphere:content:press', {
+            tab: 'explore',
+            collection: 'atmosphereApp',
+          })
+          if (!isModifiedClickEvent(event)) {
+            event.preventDefault()
+            control.open()
+            return false
+          }
+        }}
+        label={l`About ${app.title}`}
         accessibilityHint=""
         style={[a.w_full]}>
         <View
@@ -80,6 +97,53 @@ export function AppCard({app}: {app: AtmosphereAppCardData}) {
           </View>
         </View>
       </Link>
+      <Dialog.Outer control={control}>
+        <Dialog.Handle />
+        <Dialog.ScrollableInner label={app.title}>
+          <View style={[a.gap_md]}>
+            <Text style={[a.text_xl, a.font_bold]}>{app.title}</Text>
+            {app.description ? <Text>{app.description}</Text> : null}
+            {hasWebsite ? (
+              <Link to={app.href} label={l`Open ${app.title}`} preferNativeApp>
+                <Text>
+                  <Trans>Open website</Trans>
+                </Text>
+              </Link>
+            ) : null}
+            {app.appStoreUrl?.startsWith('https://') ? (
+              <Link
+                to={app.appStoreUrl}
+                label={l`Open App Store listing`}
+                preferNativeApp>
+                <Text>
+                  <Trans>App Store</Trans>
+                </Text>
+              </Link>
+            ) : null}
+            {app.googlePlayUrl?.startsWith('https://') ? (
+              <Link
+                to={app.googlePlayUrl}
+                label={l`Open Google Play listing`}
+                preferNativeApp>
+                <Text>
+                  <Trans>Google Play</Trans>
+                </Text>
+              </Link>
+            ) : null}
+            {app.profile ? (
+              <Link
+                to={{screen: 'Profile', params: {name: app.profile.did}}}
+                label={l`View profile for ${app.title}`}
+                onPress={() => control.close()}>
+                <Text>
+                  <Trans>View profile</Trans>
+                </Text>
+              </Link>
+            ) : null}
+          </View>
+          <Dialog.Close />
+        </Dialog.ScrollableInner>
+      </Dialog.Outer>
     </View>
   )
 }

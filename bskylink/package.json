@@ -2,17 +2,21 @@
   "name": "bskylink",
   "version": "0.0.0",
   "type": "module",
+  "packageManager": "pnpm@12.16.1",
   "main": "index.ts",
   "scripts": {
     "test": "pnpm run test:unit && pnpm run test:e2e",
     "test:e2e": "./tests/infra/with-test-db.sh node --loader ts-node/esm --test ./tests/index.ts",
     "test:unit": "node --loader ts-node/esm --test ./src/*.test.ts",
-    "build": "tsc"
+    "build": "tsc",
+    "dev:preview": "NODE_ENV=development node --watch --loader ts-node/esm src/preview.ts"
   },
   "dependencies": {
     "@atproto-labs/fetch-node": "^0.4.2",
     "@atproto/api": "^0.16.7",
     "@atproto/common": "^0.4.11",
+    "@aws-sdk/credential-providers": "^3.1169.0",
+    "@aws-sdk/rds-signer": "^3.1169.0",
     "@types/escape-html": "^1.0.4",
     "body-parser": "^1.20.9",
     "cors": "^2.8.5",

@@ -1,31 +1,17 @@
 import {type TextInputProps, View} from 'react-native'
 import {useLingui} from '@lingui/react/macro'
 
+import {checkAndFormatResetCode} from '#/lib/strings/password'
 import * as TextField from '#/components/forms/TextField'
 import {Shield_Stroke2_Corner0_Rounded as Shield} from '#/components/icons/Shield'
 import {IS_ANDROID} from '#/env'
 
-/**
- * Codes are base32 (A-Z and 2-7), so the digits 0 and 1 never appear in one.
- * People read them off the letters O and I, though, so map them back rather
- * than silently dropping the keypress.
- */
 export function normalizeCode(value: string) {
-  const normalized = value
-    .toUpperCase()
-    .replace(/0/g, 'O')
-    .replace(/1/g, 'I')
-    .replace(/[^A-Z2-7]/g, '')
-  if (normalized.length < 5) return normalized
-  if (normalized.length === 5) {
-    // keep the hyphen if the user typed it themselves
-    return value.endsWith('-') ? `${normalized}-` : normalized
-  }
-  return `${normalized.slice(0, 5)}-${normalized.slice(5)}`
+  return value.toUpperCase().replace(/[^A-Z0-9-]/g, '')
 }
 
 export function isValidCode(value?: string) {
-  return Boolean(value && /^[A-Z2-7]{5}-[A-Z2-7]{5}$/.test(value))
+  return Boolean(value && checkAndFormatResetCode(value))
 }
 
 export function TokenField({
@@ -58,9 +44,6 @@ export function TokenField({
   | 'onSubmitEditing'
 >) {
   const {t: l} = useLingui()
-  const isFormatInvalid = Boolean(
-    value && value.length > 10 && !isValidCode(value),
-  )
 
   const handleOnChangeText = (v: string) => {
     onChangeText?.(normalizeCode(v))
@@ -81,10 +64,8 @@ export function TokenField({
           autoFocus={autoFocus}
           blurOnSubmit={blurOnSubmit}
           editable={editable}
-          isInvalid={isInvalid || isFormatInvalid}
+          isInvalid={isInvalid}
           label={l`Confirmation code`}
-          maxLength={11}
-          placeholder="XXXXX-XXXXX"
           returnKeyType={returnKeyType}
           value={value}
           onChangeText={handleOnChangeText}

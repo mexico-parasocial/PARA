@@ -16,26 +16,11 @@ process.env.EXPO_PUBLIC_USE_RN_FETCH = '1'
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 )
-jest.mock('react-native/Libraries/EventEmitter/NativeEventEmitter', () => {
-  // eslint-disable-next-line import-x/no-nodejs-modules
-  const {EventEmitter} = require('events')
-  return {
-    __esModule: true,
-    default: EventEmitter,
-  }
-})
-
-jest.mock('react-native-safe-area-context', () => {
-  const inset = {top: 0, right: 0, bottom: 0, left: 0}
-  return {
-    SafeAreaProvider: jest.fn().mockImplementation(({children}) => children),
-    SafeAreaConsumer: jest.fn().mockImplementation(
-      /** @param {{children: (i: typeof inset) => unknown}} props */
-      ({children}) => children(inset),
-    ),
-    useSafeAreaInsets: jest.fn().mockImplementation(() => inset),
-  }
-})
+// Keep the real contexts used by React Navigation and supply default insets.
+jest.mock(
+  'react-native-safe-area-context',
+  () => require('react-native-safe-area-context/jest/mock').default,
+)
 
 jest.mock('expo-file-system/legacy', () => ({
   getInfoAsync: jest.fn().mockResolvedValue({exists: true, size: 100}),

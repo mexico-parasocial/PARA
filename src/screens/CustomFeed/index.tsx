@@ -12,7 +12,7 @@ import {type CommonNavigatorParams} from '#/lib/routes/types'
 import {cleanError} from '#/lib/strings/errors'
 import {makeRecordUri} from '#/lib/strings/url-helpers'
 import {listenSoftReset} from '#/state/events'
-import {FeedFeedbackProvider, useFeedFeedback} from '#/state/feed-feedback'
+import {FeedFeedbackProvider, useFeedFeedback} from '#/features/feedFeedback'
 import {
   type FeedSourceFeedInfo,
   useFeedSourceInfoQuery,

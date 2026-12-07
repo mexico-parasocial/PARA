@@ -6,7 +6,6 @@ import {Plural, Trans, useLingui} from '@lingui/react/macro'
 import {TRENDING_HANDLE} from '#/lib/constants'
 import {useHaptics} from '#/lib/haptics'
 import {makeCustomFeedLink, makeProfileLink} from '#/lib/routes/links'
-import {shareUrl} from '#/lib/sharing'
 import {sanitizeHandle} from '#/lib/strings/handles'
 import {toShareUrl} from '#/lib/strings/url-helpers'
 import {logger} from '#/logger'
@@ -47,6 +46,7 @@ import {
   useReportDialogControl,
 } from '#/components/moderation/ReportDialog'
 import {RichText} from '#/components/RichText'
+import {ShareSheet} from '#/components/ShareDialog/ShareSheet'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
@@ -442,6 +442,7 @@ function DialogInner({
   const ax = useAnalytics()
   const {hasSession} = useSession()
   const haptics = useHaptics()
+  const shareControl = Dialog.useDialogControl()
   const control = Dialog.useDialogContext()
   const reportDialogControl = useReportDialogControl()
   const {mutateAsync: likeFeed, isPending: isLikePending} = useLikeMutation()
@@ -476,11 +477,10 @@ function DialogInner({
   }
 
   const onPressShare = useCallback(() => {
-    playHaptic()
-    const url = toShareUrl(info.route.href)
-    void shareUrl(url)
+    haptics.tap()
+    shareControl.open()
     ax.metric('feed:share', {feedUrl: info.uri})
-  }, [ax, info, playHaptic])
+  }, [ax, haptics, info.uri, shareControl])
 
   const onPressReport = useCallback(() => {
     reportDialogControl.open()
@@ -530,6 +530,7 @@ function DialogInner({
           <ButtonIcon icon={ShareIcon} size="lg" />
         </Button>
       </View>
+      <ShareSheet control={shareControl} url={toShareUrl(info.route.href)} />
       <RichText value={info.description} style={[a.text_md]} />
 
       {typeof likeCount === 'number' && likeCount > 0 ? (

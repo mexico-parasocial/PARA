@@ -61,6 +61,7 @@ export type MessagesEventBusEvent =
   | {
       type: 'connect'
     }
+  | {type: 'gap'}
   | {
       type: 'error'
       error: MessagesEventBusError

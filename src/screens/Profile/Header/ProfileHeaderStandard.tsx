@@ -193,7 +193,7 @@ let ProfileHeaderStandard = ({
                 </View>
               </Text>
             </View>
-            <ProfileHeaderHandle profile={profile} />
+            <ProfileHeaderHandle profile={profile} moderation={moderation} />
             <ProfileCivicBadges
               profile={profile}
               paraIdentity={paraIdentity}
@@ -209,7 +209,7 @@ let ProfileHeaderStandard = ({
                     testID="profileHeaderDescription"
                     style={[a.text_md]}
                     numberOfLines={15}
-                    selectable={platform({android: false, default: true})}
+                    selectable
                     value={descriptionRT}
                     enableTags
                     authorHandle={profile.handle}

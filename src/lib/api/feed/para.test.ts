@@ -99,6 +99,24 @@ describe('ParaTimelineFeedAPI', () => {
     })
     expect(result).toEqual({feed: []})
   })
+
+  it('recovers an event preview from an indexed post without embed metadata', async () => {
+    const client = createClient()
+    const api = new ParaTimelineFeedAPI({client: client as unknown as Client})
+    const uri = 'https://atmo.rsvp/p/did%3Aplc%3Ahost/e/3mpotbveeocly'
+    const result = await api.hydrateTimelinePost({
+      uri: 'at://did:plc:alice/com.para.post/1',
+      cid: 'bafy-post',
+      author: 'did:plc:alice',
+      text: `Join us at (${uri}).`,
+      createdAt: '2026-04-30T10:00:00.000Z',
+    })
+
+    expect(result.post.embed).toMatchObject({
+      $type: 'app.bsky.embed.external#view',
+      external: {uri},
+    })
+  })
 })
 
 function createClient(data?: {feed?: unknown[]}): {

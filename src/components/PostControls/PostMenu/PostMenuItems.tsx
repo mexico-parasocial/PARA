@@ -27,7 +27,7 @@ import {getPostLanguageTags} from '#/locale/helpers'
 import {logger} from '#/logger'
 import {type Shadow} from '#/state/cache/post-shadow'
 import {useProfileShadow} from '#/state/cache/profile-shadow'
-import {useFeedFeedbackContext} from '#/state/feed-feedback'
+import {useFeedItemFeedback} from '#/features/feedFeedback'
 import {
   useHiddenPosts,
   useHiddenPostsApi,
@@ -102,8 +102,6 @@ import {type app} from '#/lexicons'
 
 let PostMenuItems = ({
   post,
-  postFeedContext,
-  postReqId,
   record,
   richText,
   threadgateRecord,
@@ -113,8 +111,6 @@ let PostMenuItems = ({
 }: {
   testID: string
   post: Shadow<app.bsky.feed.defs.PostView>
-  postFeedContext: string | undefined
-  postReqId: string | undefined
   record: app.bsky.feed.post.Main
   richText: RichTextAPI
   style?: StyleProp<ViewStyle>
@@ -136,7 +132,12 @@ let PostMenuItems = ({
   const requireSignIn = useRequireAuth()
   const hiddenPosts = useHiddenPosts()
   const {hidePost} = useHiddenPostsApi()
-  const feedFeedback = useFeedFeedbackContext()
+  const {
+    item: feedItem,
+    send,
+    sendPrivate,
+    feedback: feedFeedback,
+  } = useFeedItemFeedback()
   const openLink = useOpenLink()
   const {clearTranslation, translate, translationState} = useTranslate({
     key: post.uri,
@@ -324,6 +325,7 @@ let PostMenuItems = ({
 
   const onHidePost = () => {
     hidePost({uri: postUri})
+    sendPrivate({type: 'hide'}, postUri)
     ax.metric('thread:click:hideReplyForMe', {})
   }
 
@@ -332,12 +334,7 @@ let PostMenuItems = ({
   )
 
   const onPressShowMore = () => {
-    feedFeedback.sendInteraction({
-      event: 'app.bsky.feed.defs#requestMore',
-      item: postUri,
-      feedContext: postFeedContext,
-      reqId: postReqId,
-    })
+    send('app.bsky.feed.defs#requestMore', postUri)
     ax.metric('post:showMore', {
       uri: postUri,
       authorDid: postAuthor.did,
@@ -348,12 +345,7 @@ let PostMenuItems = ({
   }
 
   const onPressShowLess = () => {
-    feedFeedback.sendInteraction({
-      event: 'app.bsky.feed.defs#requestLess',
-      item: postUri,
-      feedContext: postFeedContext,
-      reqId: postReqId,
-    })
+    send('app.bsky.feed.defs#requestLess', postUri)
     ax.metric('post:showLess', {
       uri: postUri,
       authorDid: postAuthor.did,
@@ -363,7 +355,7 @@ let PostMenuItems = ({
     if (onShowLess) {
       onShowLess({
         item: postUri,
-        feedContext: postFeedContext,
+        feedContext: feedItem?.feedContext,
       })
     } else {
       Toast.show(
@@ -463,6 +455,7 @@ let PostMenuItems = ({
   const onBlockAuthor = async () => {
     try {
       await queueBlock()
+      sendPrivate({type: 'blockAuthor'}, postUri)
       Toast.show(l({message: 'Account blocked', context: 'toast'}))
     } catch (err) {
       const e = err as Error
@@ -485,6 +478,7 @@ let PostMenuItems = ({
     if (postAuthor.viewer?.muted) {
       try {
         await queueUnmute()
+        sendPrivate({type: 'unmuteAuthor'}, postUri)
         Toast.show(l({message: 'Account unmuted', context: 'toast'}))
       } catch (err) {
         const e = err as Error
@@ -504,6 +498,7 @@ let PostMenuItems = ({
     } else {
       try {
         await queueMute()
+        sendPrivate({type: 'muteAuthor'}, postUri)
         Toast.show(l({message: 'Account muted', context: 'toast'}))
       } catch (err) {
         const e = err as Error
@@ -628,7 +623,7 @@ let PostMenuItems = ({
           )}
         </Menu.Group>
 
-        {hasSession && feedFeedback.enabled && (
+        {hasSession && feedFeedback.enabled && feedItem?.uri === post.uri && (
           <>
             <Menu.Divider />
             <Menu.Group>
@@ -891,7 +886,8 @@ let PostMenuItems = ({
           ...post,
           $type: 'app.bsky.feed.defs#postView',
         }}
-        onAfterSubmit={() => {
+        onAfterSubmit={({reason}) => {
+          if (reason) sendPrivate({type: 'report', reason}, postUri)
           ax.metric('postMenu:reportPost', {
             uri: postUri,
             authorDid: postAuthor.did,

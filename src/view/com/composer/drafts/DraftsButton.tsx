@@ -6,7 +6,6 @@ import * as Dialog from '#/components/Dialog'
 import * as Prompt from '#/components/Prompt'
 import {useAnalytics} from '#/analytics'
 import {DraftsListDialog} from './DraftsListDialog'
-import {useSaveDraftMutation} from './state/queries'
 import {type DraftSummary} from './state/schema'
 
 export function DraftsButton({
@@ -16,6 +15,7 @@ export function DraftsButton({
   isEmpty,
   isDirty,
   isEditingDraft,
+  isSaving,
   textLength,
 }: {
   onSelectDraft: (draft: DraftSummary) => void
@@ -24,13 +24,13 @@ export function DraftsButton({
   isEmpty: boolean
   isDirty: boolean
   isEditingDraft: boolean
+  isSaving: boolean
   textLength: number
 }) {
   const {t: l} = useLingui()
   const ax = useAnalytics()
   const draftsDialogControl = Dialog.useDialogControl()
   const savePromptControl = Prompt.usePromptControl()
-  const {isPending: isSaving} = useSaveDraftMutation()
 
   const handlePress = () => {
     if (isEmpty || !isDirty) {
@@ -61,7 +61,7 @@ export function DraftsButton({
   return (
     <>
       <Button
-        label={l`Drafts`}
+        label={isSaving ? l`Saving draft…` : l`Drafts`}
         variant="ghost"
         color="primary"
         shape="default"
@@ -70,7 +70,7 @@ export function DraftsButton({
         disabled={isSaving}
         onPress={handlePress}>
         <ButtonText style={[a.text_md]} maxFontSizeMultiplier={2}>
-          <Trans>Drafts</Trans>
+          {isSaving ? <Trans>Saving draft…</Trans> : <Trans>Drafts</Trans>}
         </ButtonText>
       </Button>
       <DraftsListDialog

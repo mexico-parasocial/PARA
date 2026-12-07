@@ -133,6 +133,7 @@ async function main() {
       await seedDemoContent({
         service,
         introspectUrl: config.introspectUrl,
+        includeAgora: true,
         dryRun: config.dryRun,
         verbose: config.verbose,
       })

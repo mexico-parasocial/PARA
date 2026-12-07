@@ -1012,7 +1012,7 @@
       "count": 1
     }
   },
-  "src/state/feed-feedback.tsx": {
+  "src/features/feedFeedback/index.tsx": {
     "typescript/no-explicit-any": {
       "count": 3
     }

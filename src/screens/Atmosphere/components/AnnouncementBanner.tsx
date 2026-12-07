@@ -25,14 +25,15 @@ export function AnnouncementBanner({
           a.overflow_hidden,
           {aspectRatio: 2.62},
         ]}>
-        {banner.image ? (
-          <Image
-            source={banner.image}
-            contentFit="cover"
-            style={[a.absolute, a.inset_0]}
-            accessible={false}
-          />
-        ) : undefined}
+        <Image
+          source={
+            banner.image ??
+            require('../../../../assets/images/atmosphere-tab-banner.webp')
+          }
+          contentFit="cover"
+          style={[a.absolute, a.inset_0]}
+          accessible={false}
+        />
         {banner.overlayColor ? (
           <LinearGradient
             colors={[

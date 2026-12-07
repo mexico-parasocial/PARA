@@ -1,6 +1,6 @@
 import {renderHook} from '@testing-library/react-native'
 
-import {useAutoPagination} from './util'
+import {hasReachedPageFillLimit, useAutoPagination} from './util'
 
 function query(overrides: Record<string, unknown> = {}) {
   return {
@@ -23,10 +23,10 @@ describe('useAutoPagination', () => {
     expect(value.fetchNextPage).toHaveBeenCalledTimes(1)
   })
 
-  it('stops when the requested number of items is visible', () => {
+  it('stops when at least half a page is visible', () => {
     const value = query()
 
-    renderHook(() => useAutoPagination(value, 10, 10))
+    renderHook(() => useAutoPagination(value, 5, 10))
 
     expect(value.fetchNextPage).not.toHaveBeenCalled()
   })
@@ -65,7 +65,7 @@ describe('useAutoPagination', () => {
     const {rerender} = renderHook(() => useAutoPagination(value, itemCount, 10))
 
     value = second
-    itemCount = 5
+    itemCount = 4
     rerender(undefined)
 
     expect(second.fetchNextPage).toHaveBeenCalledTimes(1)
@@ -96,5 +96,21 @@ describe('useAutoPagination', () => {
     rerender(undefined)
 
     expect(second.fetchNextPage).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('hasReachedPageFillLimit', () => {
+  const sparse = {slices: [{items: [1]}]}
+
+  it('gives a sparse feed five requests to accumulate half a page', () => {
+    const initial = Array.from({length: 4}, () => sparse)
+    expect(hasReachedPageFillLimit(initial, 30)).toBe(false)
+    expect(hasReachedPageFillLimit([...initial, sparse], 30)).toBe(true)
+    expect(
+      hasReachedPageFillLimit(
+        [...initial, {slices: [{items: Array.from({length: 11})}]}],
+        30,
+      ),
+    ).toBe(false)
   })
 })

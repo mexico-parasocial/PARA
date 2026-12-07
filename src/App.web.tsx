@@ -43,7 +43,6 @@ import {Provider as ComposerProvider} from '#/state/shell/composer'
 import {Provider as LandingProvider} from '#/state/shell/landing'
 import {Provider as LoggedOutViewProvider} from '#/state/shell/logged-out'
 import {Provider as OnboardingProvider} from '#/state/shell/onboarding'
-import {PoliticalAffiliationProvider} from '#/state/shell/political-affiliation'
 import {Provider as ProgressGuideProvider} from '#/state/shell/progress-guide'
 import {Provider as SelectedFeedProvider} from '#/state/shell/selected-feed'
 import {Provider as HiddenRepliesProvider} from '#/state/threadgate-hidden-replies'
@@ -267,9 +266,7 @@ function App() {
                           <PortalProvider>
                             <HighlightProvider>
                               <LandingProvider>
-                                <PoliticalAffiliationProvider>
-                                  <InnerApp />
-                                </PoliticalAffiliationProvider>
+                                <InnerApp />
                               </LandingProvider>
                             </HighlightProvider>
                           </PortalProvider>

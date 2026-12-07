@@ -3,6 +3,7 @@ import {
   Animated,
   PanResponder,
   Pressable,
+  ScrollView,
   type TextInput,
   useWindowDimensions,
   View,
@@ -56,8 +57,10 @@ import {
 
 export function MemesScreen({
   route,
+  embedded = false,
 }: {
-  route: {params?: {view?: ViewStyleMode}}
+  route?: {params?: {view?: ViewStyleMode}}
+  embedded?: boolean
 }) {
   const t = useTheme()
   const {_} = useLingui()
@@ -67,7 +70,7 @@ export function MemesScreen({
 
   const activeMode: Mode = 'Memes'
   const [viewStyle, setViewStyle] = useState<ViewStyleMode>(
-    route.params?.view === 'deck' ? 'deck' : 'board',
+    route?.params?.view === 'deck' ? 'deck' : 'board',
   )
   const isFocused = useIsFocused()
   const {footerMode} = useMinimalShellMode()
@@ -164,7 +167,7 @@ export function MemesScreen({
 
   const setNextView = (next: ViewStyleMode) => {
     setViewStyle(next)
-    navigation.setParams({view: next})
+    if (!embedded) navigation.setParams({view: next})
   }
 
   const handleOpenComments = useCallback(
@@ -188,6 +191,7 @@ export function MemesScreen({
   )
 
   useEffect(() => {
+    if (embedded) return
     if (!isFocused) {
       footerMode.set(0)
       return
@@ -197,19 +201,23 @@ export function MemesScreen({
     return () => {
       footerMode.set(0)
     }
-  }, [isFocused, viewStyle, footerMode])
+  }, [embedded, isFocused, viewStyle, footerMode])
 
-  const floatingButtons = (
-    <>
-      <Pressable
-        accessibilityHint={_(msg`Returns to the previous screen`)}
-        accessibilityLabel={_(msg`Go back`)}
-        accessibilityRole="button"
-        hitSlop={HITSLOP_10}
-        onPress={onPressBack}
-        style={styles.floatingButton}>
-        <ArrowLeftIcon size="md" style={styles.floatingButtonIcon} />
-      </Pressable>
+  const floatingChrome = isSearchOpen ? null : (
+    <View
+      pointerEvents="box-none"
+      style={[styles.floatingChrome, embedded && a.justify_end]}>
+      {!embedded ? (
+        <Pressable
+          accessibilityHint={_(msg`Returns to the previous screen`)}
+          accessibilityLabel={_(msg`Go back`)}
+          accessibilityRole="button"
+          hitSlop={HITSLOP_10}
+          onPress={onPressBack}
+          style={styles.floatingButton}>
+          <ArrowLeftIcon size="md" style={styles.floatingButtonIcon} />
+        </Pressable>
+      ) : null}
       <Pressable
         accessibilityHint={_(msg`Change the card presentation`)}
         accessibilityLabel={_(msg`Switch between board and deck view`)}
@@ -222,11 +230,6 @@ export function MemesScreen({
         ]}>
         <DeckIcon size="md" style={styles.floatingButtonIcon} />
       </Pressable>
-    </>
-  )
-  const floatingChrome = isSearchOpen ? null : (
-    <View pointerEvents="box-none" style={styles.floatingChrome}>
-      {floatingButtons}
     </View>
   )
   // Positioned like bsky's FAB on phones: clear of the home indicator, and
@@ -235,10 +238,11 @@ export function MemesScreen({
     <Reanimated.View
       style={[
         styles.fabPosition,
-        !gtMobile && [
-          {bottom: clamp(insets.bottom, 15, 60) + 15},
-          fabMinimalShellTransform,
-        ],
+        !embedded &&
+          !gtMobile && [
+            {bottom: clamp(insets.bottom, 15, 60) + 15},
+            fabMinimalShellTransform,
+          ],
       ]}>
       <Pressable
         accessibilityRole="button"
@@ -254,7 +258,8 @@ export function MemesScreen({
   // window (and `sticky` would bind to the non-scrolling ScrollView), so there
   // they are `fixed` to the viewport, wrapped in a Layout.Center that applies
   // the center column's width and offsets so they never leave the column.
-  const webFixedChrome = IS_WEB ? (
+  const webFixed = IS_WEB && !embedded
+  const webFixedChrome = webFixed ? (
     <>
       <View
         pointerEvents="box-none"
@@ -269,13 +274,20 @@ export function MemesScreen({
     </>
   ) : null
 
+  const Container = embedded ? View : Layout.Screen
+  const Content = embedded ? ScrollView : Layout.Content
   return (
-    <Layout.Screen testID="memesScreen">
+    <Container testID="memesScreen" style={embedded ? a.flex_1 : undefined}>
       {/* The header only exists while searching; otherwise the back arrow and
           view toggle float over the cards so they can use the full height. */}
       {isSearchOpen ? (
-        <View style={[styles.topChrome, t.atoms.bg, web([a.sticky, {top: 0}])]}>
-          <Layout.Header.Outer noBottomBorder>
+        <View
+          style={[
+            styles.topChrome,
+            t.atoms.bg,
+            !embedded && web([a.sticky, {top: 0}]),
+          ]}>
+          <Layout.Header.Outer noBottomBorder sticky={!embedded}>
             {/* Not Layout.Header.BackButton: on native it navigates even when
                 the press event is default-prevented, so it would leave the
                 screen instead of cancelling the search. */}
@@ -314,7 +326,8 @@ export function MemesScreen({
 
       <View style={styles.contentShell}>
         {viewStyle === 'board' ? (
-          <Layout.Content
+          <Content
+            style={embedded ? a.flex_1 : undefined}
             bounces
             contentContainerStyle={[
               styles.contentContainer,
@@ -371,7 +384,7 @@ export function MemesScreen({
                 </>
               )}
             </View>
-          </Layout.Content>
+          </Content>
         ) : (
           <Layout.Center style={styles.deckContentShell}>
             {activeItems.length === 0 ? (
@@ -396,7 +409,7 @@ export function MemesScreen({
           </Layout.Center>
         )}
 
-        {IS_WEB ? null : floatingChrome}
+        {webFixed ? null : floatingChrome}
 
         {showAutocomplete ? (
           <MemeSearchAutocomplete
@@ -421,8 +434,8 @@ export function MemesScreen({
         }
       />
 
-      {IS_WEB ? webFixedChrome : searchFab}
-    </Layout.Screen>
+      {webFixed ? webFixedChrome : searchFab}
+    </Container>
   )
 }
 

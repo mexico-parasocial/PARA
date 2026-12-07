@@ -35,6 +35,16 @@ export function getReportSubjectLabel(
       case 'app.bsky.feed.post':
         return authorName ? msg`Post by ${authorName}` : msg`Post`
       case 'app.bsky.actor.status':
+        return authorName
+          ? msg`Account status by ${authorName}`
+          : msg`Account status`
+      case 'site.standard.document':
+        return authorName ? msg`Article by ${authorName}` : msg`Article`
+      case 'site.standard.publication':
+        return authorName ? msg`Publication by ${authorName}` : msg`Publication`
+      case 'social.grain.gallery':
+        return authorName ? msg`Gallery by ${authorName}` : msg`Gallery`
+      case 'place.stream.livestream':
         return authorName ? msg`Livestream by ${authorName}` : msg`Livestream`
       case 'app.bsky.graph.list':
         return authorName ? msg`List by ${authorName}` : msg`List`

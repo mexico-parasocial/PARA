@@ -18,6 +18,7 @@ export function Footer({altText, isAltExpanded, onToggleAltExpanded}: Props) {
   const {t: l} = useLingui()
   const t = useTheme()
   const insets = useSafeAreaInsets()
+  const sideInset = Math.max(insets.left, insets.right)
   const isMomentumScrolling = useRef(false)
 
   if (!altText) return null
@@ -30,7 +31,10 @@ export function Footer({altText, isAltExpanded, onToggleAltExpanded}: Props) {
         a.right_0,
         a.bottom_0,
         a.pointer_events_box_none,
-        {paddingBottom: insets.bottom + 8},
+        {
+          paddingBottom: insets.bottom + 8,
+          paddingHorizontal: sideInset,
+        },
       ]}>
       <View style={[a.mx_md, styles.altWrap]}>
         <BlurView

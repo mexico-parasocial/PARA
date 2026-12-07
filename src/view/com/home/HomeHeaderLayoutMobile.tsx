@@ -1,5 +1,6 @@
 import {Platform, View} from 'react-native'
 import Animated from 'react-native-reanimated'
+import {LinearGradient} from 'expo-linear-gradient'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
@@ -15,9 +16,9 @@ import {HomeHeaderChatButton} from '#/view/com/home/HomeHeaderChatButton'
 import {useHomeHeaderTransform} from '#/view/com/util/MainScrollProvider'
 import {Logomark} from '#/view/icons/Logomark'
 import {Logotype} from '#/view/icons/Logotype'
-import {atoms as a, useBreakpoints, useTheme} from '#/alf'
+import {atoms as a, useBreakpoints, useTheme, utils} from '#/alf'
 import * as Layout from '#/components/Layout'
-import {CHAT_ENABLED, IS_DEV, IS_LIQUID_GLASS} from '#/env'
+import {CHAT_ENABLED, IS_DEV, IS_LIQUID_GLASS, IS_NATIVE} from '#/env'
 
 export function HomeHeaderLayoutMobile({
   children,
@@ -40,15 +41,35 @@ export function HomeHeaderLayoutMobile({
       style={[
         a.fixed,
         a.z_10,
-        t.atoms.bg,
+        !IS_NATIVE && t.atoms.bg,
         {top: 0},
         gtMobile
           ? [a.w_full, a.self_center, {maxWidth: Layout.CENTER_COLUMN_WIDTH}]
           : {left: 0, right: 0},
-        IS_LIQUID_GLASS && {paddingTop: insets.top},
+        IS_NATIVE && {paddingTop: insets.top},
         headerMinimalShellTransform,
       ]}
       onLayout={onLayout}>
+      {IS_NATIVE && (
+        <View pointerEvents="none" style={[a.absolute, a.inset_0]}>
+          {!IS_LIQUID_GLASS && (
+            <LinearGradient
+              colors={[
+                t.atoms.bg.backgroundColor,
+                utils.alpha(t.atoms.bg.backgroundColor, 0),
+              ]}
+              style={{height: insets.top}}
+            />
+          )}
+          <View
+            style={[
+              a.flex_1,
+              t.atoms.bg,
+              IS_LIQUID_GLASS && {marginTop: insets.top},
+            ]}
+          />
+        </View>
+      )}
       <Layout.Header.Outer noBottomBorder>
         <Layout.Header.Slot>
           <Layout.Header.MenuButton />

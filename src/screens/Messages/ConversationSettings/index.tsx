@@ -636,7 +636,7 @@ function SettingsHeader({
             control={reportControl}
             convoId={convo.view.id}
             did={reportSubjectDid}
-            onAfterSubmit={deleteControl.open}
+            onAfterSubmit={() => deleteControl.open()}
           />
           <AfterReportConversationDialog
             control={deleteControl}

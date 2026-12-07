@@ -74,29 +74,31 @@ function mockBackend(t, {emptyCommunities = false} = {}) {
             membershipState: 'active',
           })),
         })
-      case 'com.para.community.createBoard': {
+      case 'com.para.community.create': {
         assert.equal(options.headers['atproto-proxy'], undefined)
         assert.ok(!boards.some(board => board.name === body.name))
-        const communityId = `board-${boards.length}`
+        const communityId = body.slug
+        const communityDid = `did:plc:community${boards.length}`
         const board = {
           ...body,
           communityId,
-          uri: `at://${did('alice.test')}/com.para.community.board/${communityId}`,
+          uri: `at://${communityDid}/com.para.community.profile/self`,
         }
         boards.push(board)
         graphs.set(board.uri, {nodes: [], edges: []})
         memberships.set(communityId, new Set([did('alice.test')]))
         treeWrites++
-        return respond({uri: board.uri, cid})
+        return respond({uri: board.uri, cid, did: communityDid, handle: `${body.slug}.test`})
       }
       case 'com.para.community.getBoard': {
         const board = boards.find(board => board.uri === params.uri)
         assert.ok(board, 'getBoard must query by its real URI')
         return respond({board})
       }
-      case 'com.para.community.join': {
+      case 'com.para.community.act': {
         assert.equal(options.headers['atproto-proxy'], undefined)
-        const board = boards.find(board => board.uri === body.communityUri)
+        assert.equal(body.action, 'member.join')
+        const board = boards.find(board => board.uri.split('/')[2] === body.community)
         const actor = did(options.headers.authorization.slice('Bearer '.length))
         memberships.get(board.communityId).add(actor)
         treeWrites++

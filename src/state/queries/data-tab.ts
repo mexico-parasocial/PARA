@@ -231,11 +231,24 @@ export function useRepresentativesQuery(params: {
       params.query,
     ],
     queryFn: async ({pageParam}) => {
-      const response = await fetchRepresentatives(agent, {
-        category: params.category,
-        state: params.state,
-        cursor: pageParam,
-      })
+      /*
+       * Filters run client-side, so they must see the whole directory. Paging
+       * first and filtering after hides matches that live on later pages.
+       * Load every page, then filter.
+       */
+      const all: RepresentativeItem[] = []
+      let cursor: string | undefined = pageParam
+      do {
+        const page = await fetchRepresentatives(agent, {
+          category: params.category,
+          state: params.state,
+          cursor,
+          limit: 200,
+        })
+        all.push(...page.data)
+        cursor = page.cursor
+      } while (cursor)
+      const response = {data: all, cursor: undefined as string | undefined}
 
       let filtered = response.data
 

@@ -26,14 +26,34 @@ type AutoPaginationQuery = {
   fetchNextPage: () => Promise<unknown>
 }
 
+export function hasReachedPageFillLimit(
+  pages: {slices: {items: unknown[]}[]}[] | undefined,
+  pageSize: number,
+) {
+  const minItems = Math.ceil(pageSize / 2)
+  let requests = 0
+  let visibleItems = 0
+  for (const page of pages ?? []) {
+    requests++
+    for (const slice of page.slices) visibleItems += slice.items.length
+    if (visibleItems >= minItems) {
+      requests = 0
+      visibleItems = 0
+    }
+  }
+  return requests >= MAX_ATTEMPTS
+}
+
+/** Automatically top up pages left less than half full by filtering. */
 export function useAutoPagination(
   query: AutoPaginationQuery,
   itemCount: number,
   pageSize: number,
 ) {
+  const minItems = Math.ceil(pageSize / 2)
   const lastItemCount = useRef(0)
   const lastPageParams = useRef(query.data?.pageParams)
-  const wantedItemCount = useRef(pageSize)
+  const wantedItemCount = useRef(minItems)
   const attemptCount = useRef(0)
 
   useEffect(() => {
@@ -55,7 +75,7 @@ export function useAutoPagination(
       previousPageParams &&
       !continuedPagination
     ) {
-      wantedItemCount.current = pageSize
+      wantedItemCount.current = minItems
       attemptCount.current = 0
     }
     lastPageParams.current = pageParams
@@ -63,17 +83,17 @@ export function useAutoPagination(
     if (itemCount !== lastItemCount.current) {
       attemptCount.current = 0
       if (itemCount < lastItemCount.current) {
-        wantedItemCount.current = Math.max(itemCount, pageSize)
+        wantedItemCount.current = Math.max(itemCount, minItems)
       }
       lastItemCount.current = itemCount
     }
 
     if (query.isLoading || query.isRefetching) {
-      wantedItemCount.current = pageSize
+      wantedItemCount.current = minItems
       attemptCount.current = 0
     } else if (query.isFetchingNextPage) {
       if (itemCount > wantedItemCount.current) {
-        wantedItemCount.current = itemCount + pageSize
+        wantedItemCount.current = itemCount + minItems
       }
     } else if (query.hasNextPage) {
       if (itemCount < wantedItemCount.current) {
@@ -90,7 +110,7 @@ export function useAutoPagination(
         attemptCount.current = 0
       }
     }
-  }, [itemCount, pageSize, query])
+  }, [itemCount, minItems, query])
 }
 
 export type StructuredQueryKey<T extends Record<string, unknown>> = readonly [

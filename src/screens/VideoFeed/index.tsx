@@ -71,9 +71,10 @@ import {
 import {useProfileShadow} from '#/state/cache/profile-shadow'
 import {
   FeedFeedbackProvider,
+  FeedItemProvider,
   useFeedFeedback,
   useFeedFeedbackContext,
-} from '#/state/feed-feedback'
+} from '#/features/feedFeedback'
 import {useFeedInfo} from '#/state/queries/feed'
 import {usePostLikeMutationQueue} from '#/state/queries/post'
 import {
@@ -605,7 +606,15 @@ let VideoItem = ({
 
   return (
     <ReportDialogMetadataContext.Provider key={post.uri}>
-      {content}
+      <FeedItemProvider
+        value={{
+          uri: post.uri,
+          authorDid: post.author.did,
+          feedContext,
+          reqId,
+        }}>
+        {content}
+      </FeedItemProvider>
     </ReportDialogMetadataContext.Provider>
   )
 }
@@ -1063,7 +1072,6 @@ function Overlay({
                     richText={richText}
                     post={post}
                     record={record}
-                    feedContext={feedContext}
                     logContext="FeedItem"
                     forceGoogleTranslate={true}
                     onPressReply={() =>

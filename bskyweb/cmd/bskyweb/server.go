@@ -30,6 +30,8 @@ import (
 	"github.com/bluesky-social/indigo/xrpc"
 	"github.com/bluesky-social/social-app/bskyweb"
 
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/flosch/pongo2/v6"
 	"github.com/klauspost/compress/gzhttp"
 	"github.com/klauspost/compress/gzip"
@@ -83,6 +85,25 @@ func serve(cctx *cli.Context) error {
 	staticCDNHost = strings.TrimSuffix(staticCDNHost, "/")
 	canonicalInstance := cctx.Bool("bsky-canonical-instance")
 	robotsDisallowAll := cctx.Bool("robots-disallow-all")
+
+	templateFS, staticFS := fs.FS(bskyweb.TemplateFS), fs.FS(bskyweb.StaticFS)
+	appVersion := cctx.String("bsky-app-version")
+	if appVersion != "" && !debug {
+		bucket := cctx.String("bsky-app-statics-bucket")
+		region := cctx.String("bsky-app-statics-region")
+		if bucket == "" || region == "" {
+			return errors.New("remote web statics require both BSKY_APP_STATICS_BUCKET and BSKY_APP_STATICS_REGION")
+		}
+		if matched, _ := regexp.MatchString("^[0-9a-fA-F]{40}$", appVersion); !matched {
+			return errors.New("BSKY_APP_VERSION must be a full commit SHA")
+		}
+		awsCfg, err := config.LoadDefaultConfig(cctx.Context, config.WithRegion(region))
+		if err != nil {
+			return fmt.Errorf("loading AWS config: %w", err)
+		}
+		log.Infof("serving app version %s from s3://%s/%s", appVersion, bucket, appVersion)
+		templateFS, staticFS = remoteAppFS(s3.NewFromConfig(awsCfg), bucket, strings.ToLower(appVersion))
+	}
 
 	// Echo
 	e := echo.New()
@@ -173,7 +194,7 @@ func serve(cctx *cli.Context) error {
 	}
 
 	e.HideBanner = true
-	e.Renderer = NewRenderer("templates/", &bskyweb.TemplateFS, debug)
+	e.Renderer = NewRenderer("templates/", templateFS, debug)
 	e.HTTPErrorHandler = server.errorHandler
 
 	e.IPExtractor = echo.ExtractIPFromXFFHeader()
@@ -247,17 +268,24 @@ func serve(cctx *cli.Context) error {
 	// configure routes
 	//
 	// static files
-	staticHandler := http.FileServer(func() http.FileSystem {
+	staticRoot := func() fs.FS {
 		if debug {
-			log.Debugf("serving static file from the local file system")
-			return http.FS(os.DirFS("static"))
+			return os.DirFS("static")
 		}
-		fsys, err := fs.Sub(bskyweb.StaticFS, "static")
+		fsys, err := fs.Sub(staticFS, "static")
 		if err != nil {
 			log.Fatal(err)
 		}
-		return http.FS(fsys)
-	}())
+		return fsys
+	}()
+	staticHandler := http.FileServer(http.FS(staticRoot))
+
+	// Password AutoFill fetches this association before offering credentials.
+	aasaHandler := echo.StaticFileHandler(".well-known/apple-app-site-association", staticRoot)
+	e.GET("/.well-known/apple-app-site-association", func(c echo.Context) error {
+		c.Response().Header().Set(echo.HeaderContentType, echo.MIMEApplicationJSON)
+		return aasaHandler(c)
+	})
 
 	// enable some special endpoints for the "canonical" deployment (bsky.app). not having these enabled should *not* impact regular operation
 	if canonicalInstance {
@@ -274,11 +302,7 @@ func serve(cctx *cli.Context) error {
 	}
 
 	// default to permissive, but Disallow all if flag set
-	if robotsDisallowAll {
-		e.File("/robots.txt", "static/robots-disallow-all.txt")
-	} else {
-		e.GET("/robots.txt", echo.WrapHandler(staticHandler))
-	}
+	e.GET("/robots.txt", robotsHandler(staticRoot, robotsDisallowAll))
 
 	e.GET("/assets/chat/*", echo.WrapHandler(http.StripPrefix("/assets/", staticHandler)))
 	e.GET("/iframe/*", echo.WrapHandler(staticHandler))
@@ -320,6 +344,7 @@ func serve(cctx *cli.Context) error {
 	e.GET("/matrix-auth", server.WebGenericNoindex)
 	e.GET("/m8-auth", server.WebGenericNoindex)
 	e.GET("/feeds", server.WebGenericNoindex)
+	e.GET("/atmosphere", server.WebGenericNoindex)
 	e.GET("/notifications", server.WebGenericNoindex)
 	e.GET("/notifications/settings", server.WebGenericNoindex)
 	e.GET("/notifications/activity", server.WebGenericNoindex)
@@ -515,7 +540,10 @@ func (srv *Server) errorHandler(err error, c echo.Context) {
 	c.Logger().Error(err)
 	data := srv.NewTemplateContext()
 	data["statusCode"] = code
-	c.Render(code, "error.html", data)
+	if err := c.Render(code, "error.html", data); err != nil {
+		c.Logger().Error(err)
+		c.String(code, http.StatusText(code))
+	}
 }
 
 // Handler for redirecting to the download page.
@@ -783,7 +811,7 @@ func (srv *Server) WebStarterPack(c echo.Context) error {
 		return c.Render(http.StatusOK, "starterpack.html", data)
 	}
 	data["title"] = rec.Name
-	data["starterPackURI"] = spv.StarterPack.Uri;
+	data["starterPackURI"] = spv.StarterPack.Uri
 	if srv.cfg.ogcardHost != "" {
 		data["imgThumbUrl"] = fmt.Sprintf("%s/start/%s/%s", srv.cfg.ogcardHost, identifier, rkey)
 	}
@@ -1049,4 +1077,12 @@ func (srv *Server) serveSitemapRequest(c echo.Context, url, sitemapType string) 
 	}
 
 	return nil
+}
+
+func robotsHandler(staticRoot fs.FS, disallowAll bool) echo.HandlerFunc {
+	filename := "robots.txt"
+	if disallowAll {
+		filename = "robots-disallow-all.txt"
+	}
+	return echo.StaticFileHandler(filename, staticRoot)
 }

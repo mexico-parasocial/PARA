@@ -101,6 +101,7 @@ export function useSaveNux() {
   const pdsClient = usePdsClient()
 
   return useMutation({
+    mutationKey: ['saveNux', pdsClient.did],
     retry: 3,
     mutationFn: async (nux: AppNux) => {
       await pdsClient.call(upsertNux, serializeAppNux(nux))

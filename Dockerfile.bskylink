@@ -3,17 +3,14 @@ FROM node:24.22-alpine3.23 AS build
 # Move files into the image and install
 WORKDIR /app
 
-# bskylink is its own yarn project (bskylink/yarn.lock), not part of the
-# app's pnpm workspace: the root pnpm-lock.yaml does not describe it.
-COPY ./bskylink/package.json ./
-COPY ./bskylink/yarn.lock ./
-RUN yarn install --frozen-lockfile
+COPY ./bskylink/package.json ./bskylink/pnpm-lock.yaml ./bskylink/pnpm-workspace.yaml ./
+RUN npm install --global pnpm@12.16.1
+RUN pnpm install --frozen-lockfile
 
 COPY ./bskylink ./
 
-# build then prune dev deps
-RUN yarn build
-RUN yarn install --production --ignore-scripts --prefer-offline
+RUN pnpm build
+RUN pnpm prune --prod --ignore-scripts
 
 # Uses assets from build stage to reduce build size
 FROM node:24.22-alpine3.23

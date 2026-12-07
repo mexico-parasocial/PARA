@@ -7,7 +7,7 @@ import {useQueryClient} from '@tanstack/react-query'
 
 import {makeProfileLink} from '#/lib/routes/links'
 import {type PlatformNavigationProp as NavigationProp} from '#/lib/routes/types'
-import {shareUrl, simpleShareText} from '#/lib/sharing'
+import {simpleShareText} from '#/lib/sharing'
 import {toShareUrl} from '#/lib/strings/url-helpers'
 import {useProfileShadow} from '#/state/cache/profile-shadow'
 import {precachePost} from '#/state/queries/post'
@@ -21,10 +21,11 @@ import {ChainLink_Stroke2_Corner0_Rounded as ChainLinkIcon} from '#/components/i
 import {Clipboard_Stroke2_Corner2_Rounded as ClipboardIcon} from '#/components/icons/Clipboard'
 import {PaperPlane_Stroke2_Corner0_Rounded as PaperPlaneIcon} from '#/components/icons/PaperPlane'
 import * as Menu from '#/components/Menu'
+import {ShareSheet} from '#/components/ShareDialog/ShareSheet'
 import * as Toast from '#/components/Toast'
 import {useAgeAssurance} from '#/ageAssurance'
 import {useAnalytics} from '#/analytics'
-import {IS_IOS} from '#/env'
+import {IS_ANDROID, IS_IOS} from '#/env'
 import {useDevMode} from '#/storage/hooks/dev-mode'
 import {RecentChats} from './RecentChats'
 import {type ShareMenuItemsProps} from './ShareMenuItems.types'
@@ -38,6 +39,8 @@ let ShareMenuItems = ({
   const {t: l} = useLingui()
   const navigation = useNavigation<NavigationProp>()
   const sendViaChatControl = useDialogControl()
+  const shareControl = useDialogControl()
+  const {control: menuControl} = Menu.useMenuContext()
   const [devModeEnabled] = useDevMode()
   const aa = useAgeAssurance()
   const queryClient = useQueryClient()
@@ -58,16 +61,8 @@ let ShareMenuItems = ({
 
   const onSharePost = () => {
     ax.metric('share:press:nativeShare', {})
-    const url = toShareUrl(href)
-    void shareUrl(url).then(result => {
-      if (!result) return
-      ax.metric('share:nativeShare:result', {
-        uri: postUri,
-        authorDid: postAuthor.did,
-        entryPoint: 'ShareMenu',
-        ...result,
-      })
-    })
+    if (IS_ANDROID) menuControl.close(shareControl.open)
+    else shareControl.open()
     onShareProp()
   }
 
@@ -189,6 +184,19 @@ let ShareMenuItems = ({
           </Menu.Group>
         )}
       </Menu.Outer>
+      <ShareSheet
+        control={shareControl}
+        url={toShareUrl(href)}
+        onSelectPostChat={onSelectChatToShareTo}
+        onNativeShareResult={result => {
+          ax.metric('share:nativeShare:result', {
+            uri: postUri,
+            authorDid: postAuthor.did,
+            entryPoint: 'ShareMenu',
+            ...result,
+          })
+        }}
+      />
       <SendViaChatDialog
         control={sendViaChatControl}
         onSelectChat={onSelectChatToShareTo}

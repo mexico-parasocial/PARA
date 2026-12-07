@@ -20,14 +20,20 @@ export function ExploreGallery<T extends {id: string; title: string}>({
   label,
   testID,
   renderItem,
+  showPageDots = false,
 }: {
   items: T[]
   label: string
   testID: string
+  showPageDots?: boolean
   renderItem: (item: T, focusProps: ExploreGalleryFocusProps) => React.ReactNode
 }) {
   return (
-    <GalleryPrimitive.Root label={label} testID={testID} stretch>
+    <GalleryPrimitive.Root
+      label={label}
+      testID={testID}
+      footer={showPageDots ? <GalleryPrimitive.PageDots /> : undefined}
+      stretch>
       {items.map(item => (
         <GalleryPrimitive.Item key={item.id} label={item.title}>
           {focusProps => (

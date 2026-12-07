@@ -1,6 +1,7 @@
 // eslint-disable-next-line import/no-nodejs-modules -- app.config.js runs in Node at build time
 const path = require('path')
 const pkg = require('./package.json')
+const {getNativeQueries} = require('./src/components/ShareDialog/catalog.ts')
 try {
   require('dotenv').config()
 } catch (e) {
@@ -73,6 +74,7 @@ module.exports = function (_config) {
 
   const ASSOCIATED_DOMAINS = [
     'applinks:para.social',
+    'webcredentials:para.social',
     'appclips:para.social', // Allows App Clip to work when scanning QR codes
     // When testing local services, enter an ngrok (et al) domain here. It must use a standard HTTP/HTTPS port.
     ...(IS_DEV || IS_TESTFLIGHT ? [] : []),
@@ -110,6 +112,8 @@ module.exports = function (_config) {
             ? './assets/app-icons/ios_icon_default_next.png'
             : './assets/app-icons/ios_icon_default.icon',
         infoPlist: {
+          UIViewControllerBasedStatusBarAppearance: true,
+          LSApplicationQueriesSchemes: getNativeQueries().iosSchemes,
           UISupportedInterfaceOrientations: ['UIInterfaceOrientationPortrait'],
           'UISupportedInterfaceOrientations~ipad': [
             'UIInterfaceOrientationPortrait',
@@ -359,10 +363,9 @@ module.exports = function (_config) {
             })),
           },
         ],
-        [
-          'react-native-edge-to-edge',
-          {android: {enforceNavigationBarContrast: false}},
-        ],
+        // Register before expo-navigation-bar so the DayNight styles run last.
+        './plugins/withAndroidStylesSystemBarsPlugin.js',
+        ['expo-navigation-bar', {enforceContrast: false}],
         /*
          * Expo runs Gradle mods in reverse registration order. Keep Bitdrift
          * before Sentry so its plugins block is prepended after Sentry's apply

@@ -9,3 +9,16 @@ export const isAvailable = false
 export function shareText(text: string): Promise<NativeShareResult> {
   throw new NotImplementedError({text})
 }
+
+export async function getInstalledPackages(
+  _packages: string[],
+): Promise<string[] | null> {
+  return null
+}
+
+export async function shareTextToPackage(
+  _text: string,
+  _packageName: string,
+): Promise<void> {
+  throw new Error('Direct share unavailable')
+}

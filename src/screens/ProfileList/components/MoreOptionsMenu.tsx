@@ -35,9 +35,10 @@ import {
   useReportDialogControl,
 } from '#/components/moderation/ReportDialog'
 import * as Prompt from '#/components/Prompt'
+import {ShareSheet} from '#/components/ShareDialog/ShareSheet'
 import * as Toast from '#/components/Toast'
 import {useAnalytics} from '#/analytics'
-import {IS_WEB} from '#/env'
+import {IS_ANDROID, IS_WEB} from '#/env'
 import {app} from '#/lexicons'
 
 export function MoreOptionsMenu({
@@ -50,6 +51,8 @@ export function MoreOptionsMenu({
   const {_} = useLingui()
   const ax = useAnalytics()
   const {currentAccount} = useSession()
+  const shareControl = useDialogControl()
+  const menuControl = Menu.useMenuControl()
   const editListDialogControl = useDialogControl()
   const deleteListPromptControl = useDialogControl()
   const reportDialogControl = useReportDialogControl()
@@ -94,10 +97,13 @@ export function MoreOptionsMenu({
       },
     })
 
+  const shareLink = toShareUrl(
+    `/profile/${list.creator.did}/lists/${new AtUri(list.uri).rkey}`,
+  )
   const onPressShare = () => {
-    const {rkey} = new AtUri(list.uri)
-    const url = toShareUrl(`/profile/${list.creator.did}/lists/${rkey}`)
-    shareUrl(url)
+    if (IS_WEB) void shareUrl(shareLink)
+    else if (IS_ANDROID) menuControl.close(shareControl.open)
+    else shareControl.open()
   }
 
   const onRemoveFromSavedFeeds = async () => {
@@ -172,7 +178,7 @@ export function MoreOptionsMenu({
 
   return (
     <>
-      <Menu.Root>
+      <Menu.Root control={menuControl}>
         <Menu.Trigger label={_(msg`More options`)}>
           {({props}) => (
             <Button
@@ -319,6 +325,7 @@ export function MoreOptionsMenu({
           )}
         </Menu.Outer>
       </Menu.Root>
+      {!IS_WEB ? <ShareSheet control={shareControl} url={shareLink} /> : null}
 
       <CreateOrEditListDialog control={editListDialogControl} list={list} />
 

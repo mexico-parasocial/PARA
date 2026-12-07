@@ -66,7 +66,12 @@ import {
   useReportOptions,
 } from './utils/useReportOptions'
 
+export {useCopyForSubject, useGetCopyForSubject} from './copy'
 export {type ReportSubject} from './types'
+export {
+  getAssociatedReportSubjects,
+  parseReportSubject,
+} from './utils/parseReportSubject'
 export {useDialogControl as useReportDialogControl} from '#/components/Dialog'
 
 export function useGlobalReportDialogControl() {
@@ -304,7 +309,7 @@ function Inner(
       // give time for user feedback
       setTimeout(() => {
         props.control.close(() => {
-          props.onAfterSubmit?.()
+          props.onAfterSubmit?.({reason: state.selectedOption?.reason})
         })
       }, 1e3)
     } catch (err) {

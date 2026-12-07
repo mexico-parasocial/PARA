@@ -1,6 +1,7 @@
 import {View} from 'react-native'
 import {Trans} from '@lingui/react/macro'
 
+import {allCommunities} from '#/lib/constants/communities'
 import {useVoteOnProposedQuestionMutation} from '#/state/mutations/raq'
 import {type ProposedQuestionView} from '#/state/queries/useProposedQuestions'
 import {useSession} from '#/state/session'
@@ -37,11 +38,7 @@ export function ProposalCard({proposal}: {proposal: ProposedQuestionView}) {
           {axisTitle(proposal.targetAxis)}
         </Text>
       )}
-      {proposal.targetCommunity && (
-        <Text style={t.atoms.text_contrast_medium}>
-          <Trans>Proposed for: {proposal.targetCommunity}</Trans>
-        </Text>
-      )}
+      <CommunityBadge community={proposal.targetCommunity} />
       <RedditVoteButton
         score={proposal.upvotes - proposal.downvotes}
         currentVote={currentVote}
@@ -60,6 +57,36 @@ export function ProposalCard({proposal}: {proposal: ProposedQuestionView}) {
           <Trans>Something went wrong! Please try again.</Trans>
         </Text>
       )}
+    </View>
+  )
+}
+
+function CommunityBadge({community}: {community?: string}) {
+  const t = useTheme()
+  const color = community
+    ? allCommunities.find(c => c.name === community)?.color
+    : undefined
+  return (
+    <View
+      style={[
+        a.flex_row,
+        a.align_center,
+        a.self_start,
+        a.gap_xs,
+        a.rounded_full,
+        {paddingHorizontal: 10, paddingVertical: 4},
+        color
+          ? {backgroundColor: color + '26', borderWidth: 1, borderColor: color}
+          : t.atoms.bg_contrast_50,
+      ]}>
+      {color ? (
+        <View
+          style={{width: 8, height: 8, borderRadius: 4, backgroundColor: color}}
+        />
+      ) : null}
+      <Text style={[a.text_xs, a.font_bold]}>
+        {community ?? <Trans>All communities</Trans>}
+      </Text>
     </View>
   )
 }

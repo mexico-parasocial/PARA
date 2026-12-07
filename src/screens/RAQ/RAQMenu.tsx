@@ -41,7 +41,9 @@ function Section({
   )
 }
 
-export default function RAQMenuScreen() {
+export default function RAQMenuScreen({
+  embedded = false,
+}: {embedded?: boolean} = {}) {
   const {_} = useLingui()
   const t = useTheme()
   const navigation = useNavigation<NavigationProp>()
@@ -65,17 +67,21 @@ export default function RAQMenuScreen() {
       <ButtonText>{label}</ButtonText>
     </Button>
   )
+  const Container = embedded ? View : Layout.Screen
+  const Center = embedded ? View : Layout.Center
   return (
-    <Layout.Screen>
-      <Layout.Header.Outer>
-        <Layout.Header.BackButton />
-        <Layout.Header.Content>
-          <Layout.Header.TitleText>
-            <Trans>RAQ Menu</Trans>
-          </Layout.Header.TitleText>
-        </Layout.Header.Content>
-      </Layout.Header.Outer>
-      <Layout.Center style={a.flex_1}>
+    <Container style={a.flex_1}>
+      {!embedded ? (
+        <Layout.Header.Outer>
+          <Layout.Header.BackButton />
+          <Layout.Header.Content>
+            <Layout.Header.TitleText>
+              <Trans>RAQ Menu</Trans>
+            </Layout.Header.TitleText>
+          </Layout.Header.Content>
+        </Layout.Header.Outer>
+      ) : null}
+      <Center style={a.flex_1}>
         <ScrollView
           style={a.flex_1}
           contentContainerStyle={{padding: 16, paddingBottom: 100, gap: 16}}
@@ -238,9 +244,9 @@ export default function RAQMenuScreen() {
             ))}
           </Section>
         </ScrollView>
-      </Layout.Center>
+      </Center>
       <AddRAQDialog control={add} />
       <AddOpenQuestionDialog control={ask} />
-    </Layout.Screen>
+    </Container>
   )
 }

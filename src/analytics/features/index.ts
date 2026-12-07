@@ -89,6 +89,12 @@ export function getFeatures() {
 
 export function getFeatureDescription(feature: Features, i18n: I18n) {
   switch (feature) {
+    case Features.PostViewCountsEnable:
+      return {
+        key: feature,
+        name: i18n._(msg`Post view counts`),
+        description: i18n._(msg`See how often your posts were seen.`),
+      }
     case Features.PostFeedKnownLikersEnable:
       return {
         key: feature,
@@ -122,40 +128,6 @@ export function getFeatureDescription(feature: Features, i18n: I18n) {
               'Save your position in the Following feed between sessions. New posts wait above you until you’re ready to view them.',
             comment:
               'Description of a feature flag (Keep your place in the Following feed)',
-          }),
-        ),
-      }
-    case Features.NotificationsV2Enable:
-      return {
-        key: feature,
-        name: i18n._(
-          msg({
-            message: 'Redesigned notifications',
-            comment: 'Name for a feature flag',
-          }),
-        ),
-        description: i18n._(
-          msg({
-            message:
-              'Notifications sorted into tabs – people you follow, followers, replies and activity.',
-            comment: 'Description of a feature flag (Redesigned notifications)',
-          }),
-        ),
-      }
-    case Features.ModerationInboxEnable:
-      return {
-        key: feature,
-        name: i18n._(
-          msg({
-            message: 'Moderation inbox',
-            comment: 'Name for a feature flag',
-          }),
-        ),
-        description: i18n._(
-          msg({
-            message:
-              'Track your reports, review moderation decisions, and submit appeals.',
-            comment: 'Description of a feature flag (Moderation inbox)',
           }),
         ),
       }

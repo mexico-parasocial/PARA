@@ -13,7 +13,9 @@ import type * as bsky from '#/types/bsky'
 export function useFollowMethods({
   profile,
   logContext,
+  onFollow,
 }: {
+  onFollow?: () => void
   profile: Shadow<bsky.profile.AnyProfileView>
   logContext: Metrics['profile:follow']['logContext'] &
     Metrics['profile:unfollow']['logContext']
@@ -29,6 +31,7 @@ export function useFollowMethods({
     requireAuth(async () => {
       try {
         await queueFollow()
+        onFollow?.()
       } catch (e: unknown) {
         logger.error(`useFollowMethods: failed to follow`, {message: String(e)})
         if ((e as {name?: string})?.name !== 'AbortError') {
@@ -38,7 +41,7 @@ export function useFollowMethods({
         }
       }
     })
-  }, [_, queueFollow, requireAuth])
+  }, [_, onFollow, queueFollow, requireAuth])
 
   const unfollow = useCallback(() => {
     requireAuth(async () => {

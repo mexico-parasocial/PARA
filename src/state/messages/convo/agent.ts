@@ -18,7 +18,6 @@ import {
 import {
   ACTIVE_POLL_INTERVAL,
   BACKGROUND_POLL_INTERVAL,
-  INACTIVE_TIMEOUT,
   NETWORK_FAILURE_STATUSES,
 } from '#/state/messages/convo/const'
 import {
@@ -144,7 +143,9 @@ export class Convo {
 
   private isProcessingPendingMessages = false
 
-  private lastActiveTimestamp: number | undefined
+  private historyGeneration = 0
+  private latestPageNeeded = false
+  private refreshingLatestPage = false
 
   private emitter = new EventEmitter<{event: [ConvoEvent]}>()
 
@@ -445,19 +446,16 @@ export class Convo {
       case ConvoStatus.Backgrounded: {
         switch (action.event) {
           case ConvoDispatchEvent.Resume: {
-            if (this.wasChatInactive()) {
-              this.reset()
+            if (this.convo) {
+              this.status = ConvoStatus.Ready
+              void this.refreshConvo()
+              this.maybeRecoverFromNetworkError()
+              void this.refreshLatestPage()
             } else {
-              if (this.convo) {
-                this.status = ConvoStatus.Ready
-                void this.refreshConvo()
-                this.maybeRecoverFromNetworkError()
-              } else {
-                this.status = ConvoStatus.Initializing
-                void this.setup()
-              }
-              this.requestPollInterval(ACTIVE_POLL_INTERVAL)
+              this.status = ConvoStatus.Initializing
+              void this.setup()
             }
+            this.requestPollInterval(ACTIVE_POLL_INTERVAL)
             break
           }
           case ConvoDispatchEvent.Suspend: {
@@ -544,11 +542,13 @@ export class Convo {
       next: this.status,
     })
 
-    this.updateLastActiveTimestamp()
     this.commit()
   }
 
   private reset() {
+    this.historyGeneration++
+    this.isFetchingHistory = false
+    this.latestPageNeeded = false
     this.convo = undefined
     this.snapshot = undefined
 
@@ -685,18 +685,6 @@ export class Convo {
     this.dispatch({event: ConvoDispatchEvent.Suspend})
   }
 
-  /**
-   * Called on any state transition, like when the chat is backgrounded. This
-   * value is then checked on background -> foreground transitions.
-   */
-  private updateLastActiveTimestamp() {
-    this.lastActiveTimestamp = Date.now()
-  }
-  private wasChatInactive() {
-    if (!this.lastActiveTimestamp) return true
-    return Date.now() - this.lastActiveTimestamp > INACTIVE_TIMEOUT
-  }
-
   private requestedPollInterval: (() => void) | undefined
   private requestPollInterval(interval: number) {
     this.withdrawRequestedPollInterval()
@@ -789,7 +777,7 @@ export class Convo {
     /*
      * Don't fetch again if a fetch is already in progress
      */
-    if (this.isFetchingHistory) return
+    if (this.isFetchingHistory || this.refreshingLatestPage) return
 
     /*
      * If we've rendered a retry state for history fetching, exit. Upon retry,
@@ -797,6 +785,7 @@ export class Convo {
      */
     if (this.fetchMessageHistoryError) return
 
+    const generation = this.historyGeneration
     try {
       this.isFetchingHistory = true
       this.commit()
@@ -809,6 +798,7 @@ export class Convo {
           limit: IS_NATIVE ? 30 : 60,
         })
       })
+      if (generation !== this.historyGeneration) return
       const {cursor, messages, relatedProfiles} = response
 
       // Trust the cursor for pagination. We can't infer "no more pages" from a
@@ -844,6 +834,7 @@ export class Convo {
         }
       }
     } catch (err) {
+      if (generation !== this.historyGeneration) return
       const e = err as Error
       if (!isNetworkError(e) && !isErrorMaybeAppPasswordPermissions(e)) {
         logger.error('failed to fetch message history', {
@@ -857,8 +848,66 @@ export class Convo {
         },
       }
     } finally {
-      this.isFetchingHistory = false
-      this.commit()
+      if (generation === this.historyGeneration) {
+        this.isFetchingHistory = false
+        this.commit()
+      }
+    }
+  }
+
+  private async refreshLatestPage() {
+    if (!this.latestPageNeeded || this.refreshingLatestPage || !this.convo)
+      return
+    this.refreshingLatestPage = true
+    const generation = this.historyGeneration
+    const messagesAtStart = new Map(this.newMessages)
+    const historyAtStart = new Map(this.pastMessages)
+    try {
+      const {cursor, messages, relatedProfiles} = await networkRetry(2, () =>
+        this.chatClient.call(chat.bsky.convo.getMessages, {
+          convoId: this.convoId,
+          limit: IS_NATIVE ? 30 : 60,
+        }),
+      )
+      if (generation !== this.historyGeneration) return
+      const currentHistory = this.pastMessages
+      this.pastMessages = new Map()
+      for (const [id, message] of messagesAtStart) {
+        if (this.newMessages.get(id) === message) this.newMessages.delete(id)
+      }
+      for (const message of messages) {
+        if (
+          (bsky.isType(chat.bsky.convo.defs.messageView, message) ||
+            bsky.isType(chat.bsky.convo.defs.deletedMessageView, message) ||
+            bsky.isType(chat.bsky.convo.defs.systemMessageView, message)) &&
+          !this.deletedMessages.has(message.id) &&
+          !this.newMessages.has(message.id)
+        ) {
+          // Keep log edits received while this page was in flight.
+          const current = currentHistory.get(message.id)
+          this.pastMessages.set(
+            message.id,
+            current && current !== historyAtStart.get(message.id)
+              ? current
+              : message,
+          )
+        }
+      }
+      for (const profile of relatedProfiles ?? []) {
+        this.relatedProfiles.set(profile.did, profile)
+      }
+      this.applyProfileShadows()
+      this.oldestRev = cursor ?? null
+      this.fetchMessageHistoryError = undefined
+      this.latestPageNeeded = false
+    } catch (error) {
+      logger.warn('failed to refresh latest messages after a chat log gap', {
+        safeMessage: error instanceof Error ? error.message : String(error),
+      })
+    } finally {
+      this.refreshingLatestPage = false
+      if (generation !== this.historyGeneration) void this.refreshLatestPage()
+      else this.commit()
     }
   }
 
@@ -879,6 +928,14 @@ export class Convo {
             this.onFirehoseError(event.error)
             break
           }
+          case 'gap': {
+            this.historyGeneration++
+            this.isFetchingHistory = false
+            this.latestPageNeeded = true
+            void this.refreshConvo()
+            void this.refreshLatestPage()
+            break
+          }
           case 'logs': {
             this.ingestFirehose(event.logs)
             break
@@ -895,6 +952,7 @@ export class Convo {
   private firehoseError: MessagesEventBusError | undefined
 
   onFirehoseConnect() {
+    void this.refreshLatestPage()
     this.firehoseError = undefined
     void this.batchRetryPendingMessages()
     this.commit()

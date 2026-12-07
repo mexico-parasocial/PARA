@@ -36,7 +36,7 @@ import {STALE} from '#/state/queries'
 import {RQKEY_ROOT} from '#/state/queries/post-feed'
 import {usePreferencesQuery} from '#/state/queries/preferences'
 import {DEFAULT_LOGGED_OUT_PREFERENCES} from '#/state/queries/preferences/const'
-import {useAutoPagination} from '#/state/queries/util'
+import {hasReachedPageFillLimit, useAutoPagination} from '#/state/queries/util'
 import {useAppviewClient, useSession} from '#/state/session'
 import * as userActionHistory from '#/state/userActionHistory'
 import {KnownError} from '#/view/com/posts/PostFeedErrorMessage'
@@ -55,6 +55,7 @@ import {type app} from '#/lexicons'
 type ActorDid = string
 export type AuthorFilter =
   | 'posts_with_replies'
+  | 'posts_and_replies_only'
   | 'posts_no_replies'
   | 'posts_and_author_threads'
   | 'posts_with_media'
@@ -313,9 +314,21 @@ export function usePostFeedQuery(
       itemCount += slice.items.length
     }
   }
-  useAutoPagination(query, itemCount, MIN_POSTS)
-
-  return query
+  const repliesFeedLimited =
+    feedDesc.startsWith('author|') &&
+    feedDesc.endsWith('|posts_and_replies_only') &&
+    query.hasNextPage &&
+    hasReachedPageFillLimit(query.data?.pages, MIN_POSTS)
+  const paginatedQuery = {
+    ...query,
+    hasNextPage: query.hasNextPage && !repliesFeedLimited,
+    fetchNextPage: (...args: Parameters<typeof query.fetchNextPage>) =>
+      repliesFeedLimited
+        ? Promise.resolve(query)
+        : query.fetchNextPage(...args),
+  }
+  useAutoPagination(paginatedQuery, itemCount, MIN_POSTS)
+  return paginatedQuery
 }
 
 /**
@@ -1221,7 +1234,7 @@ function createApi({
     const [__, uriList] = feedDesc.split('|')
     return new PostListFeedAPI({
       client,
-      feedParams: {uris: uriList.split(',') as AtUriString[]},
+      feedParams: {uris: uriList.split(',').filter(Boolean) as AtUriString[]},
     })
   } else if (feedDesc === 'demo') {
     return new DemoFeedAPI({client})

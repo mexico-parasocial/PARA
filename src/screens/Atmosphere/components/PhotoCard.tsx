@@ -1,3 +1,4 @@
+import {useContext} from 'react'
 import {View} from 'react-native'
 import {Image} from 'expo-image'
 import {moderateProfile} from '@bsky/sdk/moderation'
@@ -12,17 +13,21 @@ import {type AtmospherePhotoCardData} from '#/screens/Atmosphere/data/exploreDat
 import {atoms as a, useTheme, web} from '#/alf'
 import {useInteractionState} from '#/components/hooks/useInteractionState'
 import {Heart2_Stroke2_Corner0_Rounded as Heart} from '#/components/icons/Heart2'
-import {Link} from '#/components/Link'
+import {AtmosphereMetricsContext} from '#/screens/Atmosphere/metrics'
+import {isModifiedClickEvent, Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
 import {type ExploreGalleryFocusProps} from './ExploreGallery'
 
 export function PhotoCard({
   photo,
   galleryFocus,
+  onOpen,
 }: {
   photo: AtmospherePhotoCardData
   galleryFocus?: ExploreGalleryFocusProps
+  onOpen?: () => void
 }) {
+  const metric = useContext(AtmosphereMetricsContext)
   const {t: l, i18n} = useLingui()
   const t = useTheme()
   const {
@@ -43,6 +48,18 @@ export function PhotoCard({
   return (
     <Link
       to={photo.href}
+      preferNativeApp
+      onPress={event => {
+        metric?.('atmosphere:content:press', {
+          tab: 'explore',
+          collection: 'social.grain.gallery',
+        })
+        if (onOpen && !isModifiedClickEvent(event)) {
+          event.preventDefault()
+          onOpen()
+          return false
+        }
+      }}
       label={l`Open ${photo.title}`}
       accessibilityHint=""
       ref={galleryFocus?.focusRef}

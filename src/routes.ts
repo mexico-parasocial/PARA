@@ -112,6 +112,7 @@ export const router = new Router({
   CabildeoList: '/communities/cabildeos',
   CabildeoDetail: '/communities/cabildeos/:cabildeoUri',
   Agora: '/agora',
+  AgoraThread: '/agora/thread',
   Cabildeos: ['/community-directory/social/cabildeos', '/agora/cabildeos'],
   CommunityDirectory: '/community-directory',
   ProposalDetail: '/agora/proposals/:proposalUri',

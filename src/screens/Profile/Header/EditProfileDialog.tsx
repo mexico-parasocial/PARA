@@ -37,6 +37,8 @@ import {
   useWriteProfileLinks,
 } from '#/features/profileLinks'
 import {type app} from '#/lexicons'
+import {PRONOUN_SUGGESTIONS, PronounsDialog} from './PronounsDialog'
+import {describePronounsChange} from './pronounSuggestions'
 
 export function EditProfileDialog({
   profile,
@@ -106,7 +108,7 @@ function DialogInner({
   setDirty: (dirty: boolean) => void
   onPressCancel: () => void
 }) {
-  const {_} = useLingui()
+  const {_, i18n} = useLingui()
   const t = useTheme()
   const control = Dialog.useDialogContext()
   const ax = useAnalytics()
@@ -121,13 +123,17 @@ function DialogInner({
     mutateAsync: updateProfileMutation,
     error: updateProfileError,
     isError: isUpdateProfileError,
-    isPending: isUpdatingProfile,
   } = useProfileUpdateMutation()
+  const [isSaving, setIsSaving] = useState(false)
+  const isSavingRef = useRef(false)
   const [imageError, setImageError] = useState('')
   const initialDisplayName = profile.displayName || ''
   const [displayName, setDisplayName] = useState(initialDisplayName)
   const initialDescription = profile.description || ''
   const [description, setDescription] = useState(initialDescription)
+  const initialPronouns = profile.pronouns || ''
+  const [pronouns, setPronouns] = useState(initialPronouns)
+  const pronounsControl = Dialog.useDialogControl()
   const [userBanner, setUserBanner] = useState<string | undefined | null>(
     profile.banner,
   )
@@ -166,6 +172,7 @@ function DialogInner({
     linksDirty ||
     displayName !== initialDisplayName ||
     description !== initialDescription ||
+    pronouns !== initialPronouns ||
     userAvatar !== profile.avatar ||
     userBanner !== profile.banner
 
@@ -210,6 +217,9 @@ function DialogInner({
   )
 
   const onPressSave = useCallback(async () => {
+    if (isSavingRef.current) return
+    isSavingRef.current = true
+    setIsSaving(true)
     setImageError('')
     try {
       const nextLinks = linksDirty ? editedLinks : undefined
@@ -221,6 +231,7 @@ function DialogInner({
         updates: {
           displayName: displayName.trimEnd(),
           description: description.trimEnd(),
+          ...(pronouns !== initialPronouns && {pronouns: pronouns.trim()}),
           ...(written && {
             links: written.refs.length ? written.refs : undefined,
           }),
@@ -228,8 +239,18 @@ function DialogInner({
         newUserAvatar,
         newUserBanner,
       })
+      const pronounsChange = describePronounsChange(
+        initialPronouns,
+        pronouns,
+        PRONOUN_SUGGESTIONS.map(suggestion => i18n._(suggestion)),
+      )
+      if (pronounsChange) ax.metric('profile:pronouns:save', pronounsChange)
       if (nextLinks && written) {
-        logProfileLinkChanges(ax, storedLinks ?? [], nextLinks)
+        logProfileLinkChanges(
+          ax,
+          storedLinks ?? [],
+          nextLinks.map((link, i) => ({...link, uri: written.refs[i].uri})),
+        )
         setOwnProfileLinksCache(profile.did, nextLinks, written.refs)
         await written.deleteRemoved()
       }
@@ -237,9 +258,14 @@ function DialogInner({
       Toast.show(_(msg({message: 'Profile updated', context: 'toast'})))
     } catch (e: unknown) {
       logger.error('Failed to update user profile', {message: String(e)})
+      isSavingRef.current = false
+      setIsSaving(false)
     }
   }, [
     updateProfileMutation,
+    initialPronouns,
+    pronouns,
+    i18n,
     linksDirty,
     editedLinks,
     storedLinks,
@@ -290,10 +316,7 @@ function DialogInner({
         label={_(msg`Save`)}
         onPress={onPressSave}
         disabled={
-          !dirty ||
-          isUpdatingProfile ||
-          displayNameTooLong ||
-          descriptionTooLong
+          !dirty || isSaving || displayNameTooLong || descriptionTooLong
         }
         size="small"
         color="primary"
@@ -303,7 +326,7 @@ function DialogInner({
         <ButtonText style={[a.text_md, !dirty && t.atoms.text_contrast_low]}>
           <Trans>Save</Trans>
         </ButtonText>
-        {isUpdatingProfile && <ButtonIcon icon={Loader} />}
+        {isSaving && <ButtonIcon icon={Loader} />}
       </Button>
     ),
     [
@@ -311,7 +334,7 @@ function DialogInner({
       t,
       dirty,
       onPressSave,
-      isUpdatingProfile,
+      isSaving,
       displayNameTooLong,
       descriptionTooLong,
     ],
@@ -365,13 +388,13 @@ function DialogInner({
       <View style={[a.mt_4xl, a.px_xl, a.gap_xl]}>
         <View>
           <TextField.LabelText>
-            <Trans>Display name</Trans>
+            <Trans>Name</Trans>
           </TextField.LabelText>
           <TextField.Root isInvalid={displayNameTooLong}>
             <Dialog.Input
               value={displayName}
               onChangeText={setDisplayName}
-              label={_(msg`Display name`)}
+              label={_(msg`Name`)}
               placeholder={_(msg`e.g. Alice Lastname`)}
               testID="editProfileDisplayNameInput"
             />
@@ -386,7 +409,7 @@ function DialogInner({
               ]}>
               <Plural
                 value={MAX_DISPLAY_NAME}
-                other="Display name is too long. The maximum number of characters is #."
+                other="Name is too long. The maximum number of characters is #."
               />
             </Text>
           )}
@@ -415,14 +438,14 @@ function DialogInner({
 
         <View>
           <TextField.LabelText>
-            <Trans>Description</Trans>
+            <Trans>Bio</Trans>
           </TextField.LabelText>
           <TextField.Root isInvalid={descriptionTooLong}>
             <Dialog.Input
               value={description}
               onChangeText={setDescription}
               multiline
-              label={_(msg`Description`)}
+              label={_(msg`Bio`)}
               placeholder={_(msg`Tell us a bit about yourself`)}
               testID="editProfileDescriptionInput"
             />
@@ -437,10 +460,35 @@ function DialogInner({
               ]}>
               <Plural
                 value={MAX_DESCRIPTION}
-                other="Description is too long. The maximum number of characters is #."
+                other="Bio is too long. The maximum number of characters is #."
               />
             </Text>
           )}
+        </View>
+        <View style={a.gap_xs}>
+          <TextField.LabelText>
+            <Trans>Pronouns</Trans>
+          </TextField.LabelText>
+          <View style={a.align_start}>
+            <Button
+              testID="editProfilePronounsBtn"
+              label={
+                pronouns
+                  ? _(msg`Edit pronouns: ${pronouns}`)
+                  : _(msg`Add pronouns`)
+              }
+              size="small"
+              color="secondary"
+              variant={pronouns ? 'solid' : 'outline'}
+              onPress={() => pronounsControl.open()}>
+              <ButtonText>{pronouns || <Trans>Add pronouns</Trans>}</ButtonText>
+            </Button>
+          </View>
+          <PronounsDialog
+            control={pronounsControl}
+            pronouns={pronouns}
+            onSave={setPronouns}
+          />
         </View>
         {linksEnabled && linksQuery.isError && (
           <ErrorMessage

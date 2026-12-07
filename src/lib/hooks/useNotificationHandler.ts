@@ -3,7 +3,6 @@ import * as Notifications from 'expo-notifications'
 import {AtUri} from '@atproto/syntax'
 import {useLingui} from '@lingui/react/macro'
 import {CommonActions, useNavigation} from '@react-navigation/native'
-import {useQueryClient} from '@tanstack/react-query'
 
 import {useAccountSwitcher} from '#/lib/hooks/useAccountSwitcher'
 import {logger as notyLogger} from '#/lib/notifications/util'
@@ -11,9 +10,7 @@ import {getNavigationActionFromPath} from '#/lib/routes/linking'
 import {type PlatformNavigationProp as NavigationProp} from '#/lib/routes/types'
 import {emitPushNotificationOpened} from '#/state/events'
 import {useCurrentConvoId} from '#/state/messages/current-convo-id'
-import {RQKEY as RQKEY_NOTIFS} from '#/state/queries/notifications/feed'
 import {invalidateCachedUnreadPage} from '#/state/queries/notifications/unread'
-import {truncateAndInvalidate} from '#/state/queries/util'
 import {useSession} from '#/state/session'
 import {useLoggedOutViewControls} from '#/state/shell/logged-out'
 import {useCloseAllActiveElements} from '#/state/util'
@@ -121,7 +118,6 @@ export function useNotificationsHandler() {
   const ax = useAnalytics()
   // eslint-disable-next-line react-compiler/react-compiler
   const logger = ax.logger.useChild(ax.logger.Context.Notifications)
-  const queryClient = useQueryClient()
   const {currentAccount, accounts} = useSession()
   const {onPressSwitchAccount} = useAccountSwitcher()
   const navigation = useNavigation<NavigationProp>()
@@ -368,19 +364,9 @@ export function useNotificationsHandler() {
             causedBoot: false,
           })
 
-          invalidateCachedUnreadPage()
-          void truncateAndInvalidate(queryClient, RQKEY_NOTIFS('all'))
-
-          if (
-            payload.reason === 'mention' ||
-            payload.reason === 'quote' ||
-            payload.reason === 'reply'
-          ) {
-            void truncateAndInvalidate(queryClient, RQKEY_NOTIFS('mentions'))
-          }
-
-          // Notifications v2 refreshes itself, as it decides what's seen
+          // The notifications screen refreshes its own grouped pages.
           if (!isChatNotificationPayload(payload)) {
+            invalidateCachedUnreadPage()
             emitPushNotificationOpened()
           }
 
@@ -427,7 +413,6 @@ export function useNotificationsHandler() {
   }, [
     ax,
     logger,
-    queryClient,
     currentAccount,
     currentConvoId,
     accounts,

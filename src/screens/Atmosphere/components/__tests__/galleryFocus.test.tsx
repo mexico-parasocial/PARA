@@ -11,6 +11,10 @@ import {type ExploreGalleryFocusProps} from '../ExploreGallery'
 import {LivestreamCard} from '../LivestreamCard'
 import {PhotoCard} from '../PhotoCard'
 
+jest.mock('../AtmosphereCardMenu', () => ({
+  AtmosphereCardMenu: () => null,
+}))
+
 jest.mock('@lingui/react', () => ({
   useLingui: () => ({
     _: (value: {message: string}) => value.message,

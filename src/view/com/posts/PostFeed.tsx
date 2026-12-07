@@ -30,7 +30,8 @@ import {isNetworkError} from '#/lib/strings/errors'
 import {logger} from '#/logger'
 import {usePostAuthorShadowFilter} from '#/state/cache/profile-shadow'
 import {listenPostCreated} from '#/state/events'
-import {useFeedFeedbackContext} from '#/state/feed-feedback'
+import {RepliesFeedLimited} from '#/components/feeds/RepliesFeedLimited'
+import {useFeedFeedbackContext} from '#/features/feedFeedback'
 import {useTrendingSettings} from '#/state/preferences/trending'
 import {STALE} from '#/state/queries'
 import {
@@ -305,6 +306,7 @@ let PostFeed = ({
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
+    repliesFeedLimited,
   } = usePostFeedQuery(feed, feedParams, opts)
   const lastFetchedAt = data?.pages[0].fetchedAt
   const isEmpty = useMemo(
@@ -443,7 +445,8 @@ let PostFeed = ({
     } else if (
       feedType === 'author' &&
       (feedTab === 'posts_and_author_threads' ||
-        feedTab === 'posts_with_replies')
+        feedTab === 'posts_with_replies' ||
+        feedTab === 'posts_and_replies_only')
     ) {
       feedKind = 'profile'
     }
@@ -809,7 +812,7 @@ let PostFeed = ({
   const renderItem = useCallback(
     ({item: row, index: rowIndex}: ListRenderItemInfo<FeedRow>) => {
       if (row.type === 'empty') {
-        return renderEmptyState()
+        return repliesFeedLimited ? <RepliesFeedLimited /> : renderEmptyState()
       } else if (row.type === 'error') {
         return (
           <PostFeedErrorMessage
@@ -932,6 +935,7 @@ let PostFeed = ({
     },
     [
       renderEmptyState,
+      repliesFeedLimited,
       feed,
       error,
       onPressTryAgain,
@@ -966,6 +970,10 @@ let PostFeed = ({
         <ActivityIndicator />
         <View style={{height: offset}} />
       </View>
+    ) : repliesFeedLimited && !isEmpty && !isFetching && !isError ? (
+      <View style={{minHeight: offset}}>
+        <RepliesFeedLimited hasPosts />
+      </View>
     ) : shouldRenderEndOfFeed ? (
       <View style={{minHeight: offset}}>{renderEndOfFeed()}</View>
     ) : (
@@ -974,6 +982,10 @@ let PostFeed = ({
   }, [
     isFetchingNextPage,
     shouldRenderEndOfFeed,
+    repliesFeedLimited,
+    isEmpty,
+    isFetching,
+    isError,
     renderEndOfFeed,
     headerOffset,
     bottomBarOffset,

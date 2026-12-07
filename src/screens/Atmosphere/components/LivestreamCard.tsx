@@ -1,3 +1,4 @@
+import {useContext} from 'react'
 import {View} from 'react-native'
 import {Image} from 'expo-image'
 import {moderateProfile} from '@bsky/sdk/moderation'
@@ -12,6 +13,7 @@ import {type AtmosphereLivestreamCardData} from '#/screens/Atmosphere/data/explo
 import {atoms as a, useTheme} from '#/alf'
 import {Eye_Stroke2_Corner0_Rounded as EyeIcon} from '#/components/icons/Eye'
 import {Play_Filled_Corner2_Rounded as PlayIcon} from '#/components/icons/Play'
+import {AtmosphereMetricsContext} from '#/screens/Atmosphere/metrics'
 import {Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
 import {type ExploreGalleryFocusProps} from './ExploreGallery'
@@ -25,6 +27,7 @@ export function LivestreamCard({
   width?: number
   galleryFocus?: ExploreGalleryFocusProps
 }) {
+  const metric = useContext(AtmosphereMetricsContext)
   const {t: l} = useLingui()
   const t = useTheme()
   const moderationOpts = useModerationOpts()
@@ -51,6 +54,12 @@ export function LivestreamCard({
       <View style={[a.flex_1, a.rounded_md, a.overflow_hidden]}>
         <Link
           to={livestream.href}
+          onPress={() =>
+            metric?.('atmosphere:content:press', {
+              tab: 'explore',
+              collection: 'place.stream.livestream',
+            })
+          }
           label={
             livestream.active
               ? livestream.activeCount

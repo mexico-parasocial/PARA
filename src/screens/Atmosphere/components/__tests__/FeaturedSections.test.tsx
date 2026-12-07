@@ -13,6 +13,8 @@ import {FeaturedLivestreams} from '../FeaturedLivestreams'
 import {FeaturedPhotos} from '../FeaturedPhotos'
 import {FeaturedPublications} from '../FeaturedPublications'
 
+jest.mock('../PhotoDialog', () => ({PhotoDialogCard: () => null}))
+
 jest.mock('@lingui/react', () => ({
   useLingui: () => ({_: (value: {message: string}) => value.message}),
 }))
@@ -220,24 +222,18 @@ describe('FeaturedPhotos', () => {
 })
 
 describe('FeaturedPublications', () => {
-  it('renders the header and one slide per publication in a labelled gallery', () => {
-    render(<FeaturedPublications publications={publications} />)
+  it('renders up to five publications in a vertical list', () => {
+    const items = [...publications, ...publications, ...publications].map(
+      (publication, index) => ({...publication, id: `listed-${index}`}),
+    )
+    render(<FeaturedPublications publications={items} />)
 
     expect(screen.getByText('Featured publications')).toBeTruthy()
     expect(screen.getByTestId('atmospherePublicationsGallery')).toBeTruthy()
-    expect(slides().map(slide => slide.props['aria-label'])).toEqual([
-      'First publication',
-      'Second publication',
-    ])
-    expect(width('publication-u1')).toBe(320)
-    expect(width('publication-u2')).toBe(320)
-  })
-
-  it('wires the gallery focus target to each card', () => {
-    render(<FeaturedPublications publications={publications} />)
-
-    expect(screen.getByTestId('publication-u1').props.tabIndex).toBe(0)
-    expect(screen.getByTestId('publication-u2').props.tabIndex).toBe(-1)
+    expect(slides()).toHaveLength(0)
+    expect(screen.getByTestId('publication-listed-0')).toBeTruthy()
+    expect(screen.getByTestId('publication-listed-4')).toBeTruthy()
+    expect(screen.queryByTestId('publication-listed-5')).toBeNull()
   })
 
   it('renders nothing, including the header, without publications', () => {

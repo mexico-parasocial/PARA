@@ -14,6 +14,7 @@ import {msg, plural} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {useNavigation} from '@react-navigation/native'
 
+import {useFeedItemFeedback} from '#/features/feedFeedback'
 import {useActorStatus} from '#/lib/actor-status'
 import {getModerationCauseKey} from '#/lib/moderation'
 import {moderateProfile} from '#/lib/moderation/subjects'
@@ -311,6 +312,7 @@ export function ProfileHoverCardInner(props: ProfileHoverCardProps) {
     dispatch('unhovered-card')
   }, [dispatch])
 
+  const {item: feedItem, send} = useFeedItemFeedback()
   const onPress = useCallback(() => {
     dispatch('pressed')
   }, [dispatch])
@@ -344,7 +346,16 @@ export function ProfileHoverCardInner(props: ProfileHoverCardProps) {
             onPointerEnter={onPointerEnterCard}
             onPointerLeave={onPointerLeaveCard}>
             <div style={{willChange: 'transform', ...animationStyle}}>
-              <Card did={props.did} hide={onPress} navigation={navigation} />
+              <Card
+                did={props.did}
+                hide={onPress}
+                navigation={navigation}
+                onFollow={
+                  feedItem?.authorDid === props.did
+                    ? () => send('app.bsky.feed.defs#interactionFollow')
+                    : undefined
+                }
+              />
             </div>
           </div>
         </Portal>
@@ -357,10 +368,12 @@ let Card = ({
   did,
   hide,
   navigation,
+  onFollow,
 }: {
   did: string
   hide: () => void
   navigation: NavigationProp
+  onFollow?: () => void
 }): ReactNode => {
   const t = useTheme()
 
@@ -402,7 +415,12 @@ let Card = ({
             onPressOpenProfile={onPressOpenProfile}
           />
         ) : (
-          <Inner profile={data} moderationOpts={moderationOpts} hide={hide} />
+          <Inner
+            profile={data}
+            moderationOpts={moderationOpts}
+            hide={hide}
+            onFollow={onFollow}
+          />
         )
       ) : (
         <View
@@ -424,10 +442,12 @@ function Inner({
   profile,
   moderationOpts,
   hide,
+  onFollow,
 }: {
   profile: app.bsky.actor.defs.ProfileViewDetailed
   moderationOpts: ModerationOpts
   hide: () => void
+  onFollow?: () => void
 }) {
   const t = useTheme()
   const {_, i18n} = useLingui()
@@ -441,6 +461,7 @@ function Inner({
   const {follow, unfollow} = useFollowMethods({
     profile: profileShadow,
     logContext: 'ProfileHoverCard',
+    onFollow,
   })
   const isBlockedUser =
     profile.viewer?.blocking ||
@@ -582,7 +603,7 @@ function Inner({
             )}
           </View>
 
-          <ProfileHeaderHandle profile={profileShadow} disableTaps />
+          <ProfileHeaderHandle profile={profileShadow} moderation={moderation} disableTaps />
         </View>
       </Link>
 

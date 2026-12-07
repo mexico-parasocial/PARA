@@ -2,6 +2,7 @@ import {TID} from '@atproto/common-web'
 import {AtUri} from '@atproto/syntax'
 import {useMutation, useQueryClient} from '@tanstack/react-query'
 
+import {fetchCabildeo} from '#/lib/api/cabildeo'
 import {
   type CabildeoRecord,
   PARA_CABILDEO_COLLECTION,
@@ -11,6 +12,7 @@ import {cabildeosQueryKey} from '#/state/queries/cabildeo'
 import {
   communityWikiPagesQueryKey,
   type CommunityWikiPageView,
+  fetchCommunityWikiPages,
 } from '#/state/queries/community-activities'
 import {useAgent} from '#/state/session'
 import {com} from '#/lexicons'
@@ -22,14 +24,16 @@ export function useCreateOfficialThreadPollMutation() {
   return useMutation({
     mutationFn: async ({
       page,
-      communityName,
       question,
       answers,
+      revisionOf,
+      details,
     }: {
       page: CommunityWikiPageView
-      communityName: string
       question: string
       answers: string[]
+      revisionOf?: string
+      details?: string
     }) => {
       const did = agent.session?.did
       if (!did) throw new Error('Sign in to add a poll.')
@@ -38,15 +42,38 @@ export function useCreateOfficialThreadPollMutation() {
         record.kind !== 'megathread' ||
         !record.pinned ||
         !record.threadUri ||
-        record.pollUri
+        record.pollUri !== revisionOf
       ) {
         throw new Error('This thread cannot accept a new poll.')
+      }
+      const ownPage = page.authorDid === did
+      // Revisions must update the same pin so competing writes share a repo CAS.
+      if (revisionOf && !ownPage) {
+        throw new Error(
+          'Only the organizer who published this pin can revise its poll.',
+        )
       }
       const {cid: swapCommit} = await agent.pdsClient.call(
         com.atproto.sync.getLatestCommit,
         {did},
       )
-      const ownPage = page.authorDid === did
+      const [pages, previous] = await Promise.all([
+        fetchCommunityWikiPages({agent, communityUri: record.communityUri}),
+        revisionOf ? fetchCabildeo(agent, revisionOf) : undefined,
+      ])
+      const currentPin = pages.find(item => item.record.slug === record.slug)
+      if (currentPin?.uri !== page.uri || currentPin.cid !== page.cid) {
+        throw new Error('The thread changed. Refresh Agora and try again.')
+      }
+      if (
+        revisionOf &&
+        (previous?.phase !== 'resolved' ||
+          previous.minimumViewTier !== 'public')
+      ) {
+        throw new Error(
+          'Voting must be finalized before you can open a revised poll.',
+        )
+      }
       const pageRkey = ownPage ? new AtUri(page.uri).rkey : TID.nextStr()
       if (ownPage) {
         const current = await agent.pdsClient.call(com.atproto.repo.getRecord, {
@@ -65,8 +92,8 @@ export function useCreateOfficialThreadPollMutation() {
         author: did,
         createdAt: now,
         title: question,
-        description: question,
-        community: communityName,
+        description: details?.trim() || question,
+        community: record.communityUri,
         kind: 'activity',
         phase: 'voting',
         options: answers.map(label => ({label, description: ''})),
@@ -95,8 +122,18 @@ export function useCreateOfficialThreadPollMutation() {
               ...record,
               $type: PARA_COMMUNITY_WIKI_PAGE_COLLECTION,
               pollUri,
+              ...(revisionOf
+                ? {
+                    previousPollUris: [
+                      ...new Set([
+                        ...(record.previousPollUris ?? []),
+                        revisionOf,
+                      ]),
+                    ],
+                  }
+                : {}),
               createdBy: did,
-              createdAt: ownPage ? record.createdAt : now,
+              createdAt: record.createdAt,
               updatedAt: now,
             },
           },

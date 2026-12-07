@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import {View} from 'react-native'
+import {KeyboardController} from 'react-native-keyboard-controller'
 import {Trans, useLingui} from '@lingui/react/macro'
 
 import {getLinkMeta} from '#/lib/link-meta/link-meta'
@@ -291,7 +292,11 @@ function LinkFormInner({
               <InlineLinkText
                 label={l`View all support sites`}
                 style={[a.text_md, a.leading_snug]}
-                {...createStaticClick(() => supportedSitesControl.open())}>
+                {...createStaticClick(() => {
+                  void KeyboardController.dismiss().then(() =>
+                    supportedSitesControl.open(),
+                  )
+                })}>
                 View all support sites
               </InlineLinkText>
             </Trans>

@@ -1,13 +1,19 @@
+import {useContext} from 'react'
 import {View} from 'react-native'
 import {Image} from 'expo-image'
+import {moderateProfile} from '@bsky/sdk/moderation'
 import {useLingui} from '@lingui/react/macro'
 
+import {useModerationOpts} from '#/state/preferences/moderation-opts'
+import {niceDate} from '#/lib/strings/time'
 import {type AtmosphereArticleCardData} from '#/screens/Atmosphere/data/exploreData'
 import {atoms as a, useTheme, web} from '#/alf'
 import {useInteractionState} from '#/components/hooks/useInteractionState'
+import {AtmosphereMetricsContext} from '#/screens/Atmosphere/metrics'
 import {Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
 import {IS_NATIVE} from '#/env'
+import {AtmosphereCardMenu} from './AtmosphereCardMenu'
 import {type ExploreGalleryFocusProps} from './ExploreGallery'
 
 export function ArticleCard({
@@ -19,8 +25,18 @@ export function ArticleCard({
   width?: number
   galleryFocus?: ExploreGalleryFocusProps
 }) {
-  const {t: l} = useLingui()
+  const metric = useContext(AtmosphereMetricsContext)
+  const {t: l, i18n} = useLingui()
   const t = useTheme()
+  const moderationOpts = useModerationOpts()
+  const authorUi =
+    article.authorProfile && moderationOpts
+      ? moderateProfile(article.authorProfile, moderationOpts).ui('profileView')
+      : undefined
+  const author =
+    authorUi && !authorUi.filter && !authorUi.blur
+      ? article.authorProfile
+      : undefined
   const {
     state: interacted,
     onIn: onInteract,
@@ -42,6 +58,12 @@ export function ArticleCard({
       <View style={[a.flex_1, a.rounded_md, a.overflow_hidden]}>
         <Link
           to={article.href}
+          onPress={() =>
+            metric?.('atmosphere:content:press', {
+              tab: 'explore',
+              collection: 'site.standard.document',
+            })
+          }
           label={l`Open ${article.title}`}
           ref={galleryFocus?.focusRef}
           tabIndex={galleryFocus?.tabIndex}
@@ -67,6 +89,20 @@ export function ArticleCard({
             ) : undefined}
           </View>
           <View style={[a.w_full, a.flex_1, a.p_md]}>
+            {author || article.createdAt ? (
+              <Text
+                numberOfLines={1}
+                style={[a.text_xs, t.atoms.text_contrast_medium, a.pb_xs]}>
+                {[
+                  author?.displayName || author?.handle,
+                  article.createdAt
+                    ? niceDate(i18n, article.createdAt, 'medium')
+                    : undefined,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+            ) : null}
             {article.publisher || article.publisherAvatar ? (
               <View
                 style={[
@@ -117,6 +153,15 @@ export function ArticleCard({
           </View>
         </Link>
       </View>
+      {article.view?.associatedRefs?.length ? (
+        <AtmosphereCardMenu
+          type="article"
+          item={article.view}
+          reportableTypes={['site.standard.document']}
+          author={author}
+          galleryFocus={galleryFocus}
+        />
+      ) : null}
     </View>
   )
 }

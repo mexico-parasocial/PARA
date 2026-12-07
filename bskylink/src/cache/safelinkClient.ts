@@ -281,7 +281,7 @@ export class SafelinkClient {
       if (this.stopped) {
         return
       }
-      redirectLogger.error({error: err}, 'error getting Ozone agent')
+      redirectLogger.error({err}, 'error getting Ozone agent')
       this.scheduleFetchEvents(SAFELINK_MAX_FETCH_INTERVAL)
       return
     }
@@ -293,19 +293,23 @@ export class SafelinkClient {
     let res: ToolsOzoneSafelinkQueryEvents.Response
     try {
       const cursor = await this.getCursor()
-      res = await agent.tools.ozone.safelink.queryEvents({
-        cursor,
-        limit: 100,
-        sortDirection: 'asc',
-      })
+      const queryEvents = () =>
+        agent.tools.ozone.safelink.queryEvents({
+          cursor,
+          limit: 100,
+          sortDirection: 'asc',
+        })
+      try {
+        res = await queryEvents()
+      } catch (err) {
+        if (this.stopped || !isClosedConnection(err)) throw err
+        res = await queryEvents()
+      }
     } catch (err) {
       if (this.stopped) {
         return
       }
-      redirectLogger.error(
-        {error: err},
-        'error fetching safelink events from Ozone',
-      )
+      redirectLogger.error({err}, 'error fetching safelink events from Ozone')
       this.scheduleFetchEvents(SAFELINK_MAX_FETCH_INTERVAL)
       return
     }
@@ -444,4 +448,12 @@ export class OzoneAgent {
 
     return this.agent
   }
+}
+
+export function isClosedConnection(err: unknown): boolean {
+  for (let depth = 0; depth < 5 && err instanceof Error; depth++) {
+    if ('code' in err && err.code === 'UND_ERR_SOCKET') return true
+    err = 'cause' in err ? err.cause : undefined
+  }
+  return false
 }

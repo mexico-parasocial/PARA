@@ -1,19 +1,14 @@
 # Lexicons
 
-Published schemas are fetched with `pnpm lexicons:update`; use a scoped manifest
-to exclude the unpublished exception below. `lexicons.json` pins each schema's
-URI and CID, and `pnpm lexicons:verify` checks the installed files against it.
-Do not hand-edit published schemas.
+Published schemas are recorded by URI and CID in `lexicons.json`.
+`pnpm lexicons:update` refreshes those schemas and `pnpm lexicons:verify`
+checks the installed files against the manifest.
 
-## Exception: `app.bsky.unspecced.getAtmosphereExploreTab`
+## Local Atmosphere schemas
 
-The `app.bsky.unspecced` namespace is intentionally unpublished (it is a DNS
-carveout upstream, and resolving it is a CI violation there), so the installer
-cannot fetch it. Its schema is copied from the merged upstream source,
-[`lexicons/app/bsky/unspecced/getAtmosphereExploreTab.json` at `293d6494ed90`](https://github.com/bluesky-social/bsky/blob/293d6494ed9058e28a04b97133d16ab8abe7ef5e/lexicons/app/bsky/unspecced/getAtmosphereExploreTab.json).
+The `app.bsky.unspecced` namespace is unpublished. Keep the Atmosphere
+schemas under `lexicons/app/bsky/unspecced/` outside the resolver manifest.
+`pnpm lexicons:generate` still builds them with the published schemas.
 
-In `lexicons.json`, its `cid` is a locally calculated content-integrity pin, not
-a published record CID, and its `uri` is only an installer compatibility hint,
-not a published record location. An unscoped network update will fail when it
-tries to fetch this schema. Update it from upstream JSON and compute its local
-CID with `cidForLex` from `@atproto/lex-cbor`.
+The Explore schema comes from
+[atproto revision `293d6494ed90`](https://github.com/bluesky-social/bsky/blob/293d6494ed9058e28a04b97133d16ab8abe7ef5e/lexicons/app/bsky/unspecced/getAtmosphereExploreTab.json).

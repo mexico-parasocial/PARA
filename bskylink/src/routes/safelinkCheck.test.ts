@@ -4,9 +4,9 @@ import {after, before, describe, it} from 'node:test'
 
 import express from 'express'
 
-import {type AppContext} from './context.js'
-import {type SafelinkRule} from './db/schema.js'
-import safelinkCheck from './routes/safelinkCheck.js'
+import {type AppContext} from '../context.js'
+import {type SafelinkRule} from '../db/schema.js'
+import safelinkCheck from './safelinkCheck.js'
 
 const rule = (action: SafelinkRule['action']): SafelinkRule => ({
   id: 1,

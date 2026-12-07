@@ -230,6 +230,7 @@ let DrawerContent = ({}: React.PropsWithoutRef<{}>): React.ReactNode => {
   )
   const isAtAgora =
     currentRoute.name === 'Agora' ||
+    currentRoute.name === 'AgoraThread' ||
     currentRoute.name === 'ProposalDetail' ||
     currentRoute.name === 'CabildeoList' ||
     currentRoute.name === 'CabildeoDetail' ||

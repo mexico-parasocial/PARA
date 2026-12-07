@@ -46,6 +46,7 @@ import {
   useReportDialogControl,
 } from '#/components/moderation/ReportDialog'
 import * as Prompt from '#/components/Prompt'
+import {ShareSheet} from '#/components/ShareDialog/ShareSheet'
 import * as Toast from '#/components/Toast'
 import {useFullVerificationState} from '#/components/verification'
 import {VerificationCreatePrompt} from '#/components/verification/VerificationCreatePrompt'
@@ -72,6 +73,7 @@ let ProfileMenu = ({
   const {t: l} = useLingui()
   const {currentAccount, hasSession} = useSession()
   const reportDialogControl = useReportDialogControl()
+  const shareControl = useDialogControl()
   const reportLinkDialogControl = useDialogControl()
   const menuControl = Menu.useMenuControl()
   const reportableLinks = useReportableProfileLinks(profile)
@@ -120,8 +122,10 @@ let ProfileMenu = ({
   }, [addToStarterPacksDialogControl, ax])
 
   const onPressShare = useCallback(() => {
-    void shareUrl(toShareUrl(makeProfileLink(profile)))
-  }, [profile])
+    if (IS_WEB) void shareUrl(toShareUrl(makeProfileLink(profile)))
+    else if (IS_ANDROID) menuControl.close(shareControl.open)
+    else shareControl.open()
+  }, [profile, shareControl, menuControl])
 
   const onPressAddRemoveLists = useCallback(() => {
     addToListsDialogControl.open()
@@ -502,6 +506,12 @@ let ProfileMenu = ({
           ) : null}
         </Menu.Outer>
       </Menu.Root>
+      {!IS_WEB ? (
+        <ShareSheet
+          control={shareControl}
+          url={toShareUrl(makeProfileLink(profile))}
+        />
+      ) : null}
       <StarterPackDialog
         control={addToStarterPacksDialogControl}
         targetDid={profile.did}

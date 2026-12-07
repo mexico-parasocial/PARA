@@ -34,9 +34,15 @@ interface WhoCanReplyProps {
   post: app.bsky.feed.defs.PostView
   isThreadAuthor: boolean
   style?: StyleProp<ViewStyle>
+  plain?: boolean
 }
 
-export function WhoCanReply({post, isThreadAuthor, style}: WhoCanReplyProps) {
+export function WhoCanReply({
+  post,
+  isThreadAuthor,
+  style,
+  plain = false,
+}: WhoCanReplyProps) {
   const {_} = useLingui()
   const t = useTheme()
   const infoDialogControl = useDialogControl()
@@ -68,10 +74,14 @@ export function WhoCanReply({post, isThreadAuthor, style}: WhoCanReplyProps) {
     settings.length === 1 && settings[0].type === 'everybody'
   const noOneCanReply = settings.length === 1 && settings[0].type === 'nobody'
   const description = anyoneCanReply
-    ? _(msg`Everybody can reply`)
+    ? plain
+      ? _(msg`Anyone can reply`)
+      : _(msg`Everybody can reply`)
     : noOneCanReply
       ? _(msg`Replies disabled`)
-      : _(msg`Some people can reply`)
+      : plain
+        ? _(msg`Some can reply`)
+        : _(msg`Some people can reply`)
 
   const onPressOpen = () => {
     if (IS_NATIVE && Keyboard.isVisible()) {
@@ -95,6 +105,8 @@ export function WhoCanReply({post, isThreadAuthor, style}: WhoCanReplyProps) {
     }
   }
 
+  if (plain && anyoneCanReply && !isThreadAuthor) return null
+
   return (
     <>
       <Button
@@ -117,27 +129,38 @@ export function WhoCanReply({post, isThreadAuthor, style}: WhoCanReplyProps) {
               (hovered || focused || pressed) && native({opacity: 0.5}),
               style,
             ]}>
-            <Icon
-              color={
-                isThreadAuthor ? t.palette.primary_500 : t.palette.contrast_400
-              }
-              width={12}
-              settings={settings}
-            />
+            {!plain && (
+              <Icon
+                color={
+                  isThreadAuthor
+                    ? t.palette.primary_500
+                    : t.palette.contrast_400
+                }
+                width={12}
+                settings={settings}
+              />
+            )}
             <Text
               style={[
-                a.text_xs,
+                plain ? a.text_sm : a.text_xs,
                 a.leading_tight,
-                isThreadAuthor
-                  ? {color: t.palette.primary_500}
-                  : t.atoms.text_contrast_high,
+                plain
+                  ? isThreadAuthor
+                    ? t.atoms.text
+                    : t.atoms.text_contrast_medium
+                  : isThreadAuthor
+                    ? {color: t.palette.primary_500}
+                    : t.atoms.text_contrast_high,
                 (hovered || focused || pressed) && web(a.underline),
               ]}>
               {description}
             </Text>
 
             {isThreadAuthor && (
-              <TinyChevronDownIcon width={8} fill={t.palette.primary_500} />
+              <TinyChevronDownIcon
+                width={plain ? 10 : 8}
+                fill={plain ? t.atoms.text.color : t.palette.primary_500}
+              />
             )}
           </View>
         )}

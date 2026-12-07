@@ -11,12 +11,7 @@ import {type GroupedNotificationsFeed} from '#/state/queries/notifications/group
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {precacheProfile} from '../profile'
-import {
-  type FeedNotification,
-  type FeedPage,
-  type NotificationType,
-  type UnreadCheck,
-} from './types'
+import {type FeedNotification, type FeedPage, type UnreadCheck} from './types'
 
 const GROUPABLE_REASONS = ['like', 'follow', 'subscribed-post']
 const MS_1HR = 1e3 * 60 * 60
@@ -300,7 +295,7 @@ async function fetchSubjects(
 
 function toKnownType(
   notif: app.bsky.notification.listNotifications.Notification,
-): NotificationType {
+): FeedNotification['type'] {
   if (notif.reason === 'like') {
     if (notif.reasonSubject?.includes('feed.generator')) {
       return 'feedgen-like'
@@ -317,13 +312,13 @@ function toKnownType(
     notif.reason === 'unverified' ||
     notif.reason === 'subscribed-post'
   ) {
-    return notif.reason as NotificationType
+    return notif.reason as FeedNotification['type']
   }
   return 'unknown'
 }
 
 function getSubjectUri(
-  type: NotificationType,
+  type: FeedNotification['type'],
   notif: app.bsky.notification.listNotifications.Notification,
 ): string | undefined {
   if (

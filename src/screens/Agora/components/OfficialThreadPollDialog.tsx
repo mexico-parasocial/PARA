@@ -16,20 +16,26 @@ import {H2, Text} from '#/components/Typography'
 export function OfficialThreadPollDialog({
   control,
   page,
-  communityName,
+  revision,
   onPublished,
   onClose,
 }: {
   control: Dialog.DialogControlProps
   page: CommunityWikiPageView
-  communityName: string
+  revision?: {uri: string; title: string; options: {label: string}[]}
   onPublished: (pollUri: string) => void
   onClose: () => void
 }) {
   const {_} = useLingui()
   const t = useTheme()
-  const [question, setQuestion] = useState('')
-  const [options, setOptions] = useState(['', ''])
+  const [question, setQuestion] = useState(revision?.title ?? '')
+  const [options, setOptions] = useState(() => {
+    const labels = revision?.options.map(option => option.label) ?? []
+    while (labels.length < 2) labels.push('')
+    return labels
+  })
+  const [details, setDetails] = useState('')
+  const title = revision ? _(msg`Open a revised poll`) : _(msg`Add a poll`)
   const poll = useCreateOfficialThreadPollMutation()
   const answers = options.map(option => option.trim())
   const valid =
@@ -43,11 +49,9 @@ export function OfficialThreadPollDialog({
       onClose={onClose}
       preventDismiss={poll.isPending}>
       <Dialog.Handle />
-      <Dialog.ScrollableInner label={_(msg`Add a poll`)}>
+      <Dialog.ScrollableInner label={title}>
         <View style={[a.gap_md, a.pb_lg]}>
-          <H2>
-            <Trans>Add a poll</Trans>
-          </H2>
+          <H2>{title}</H2>
           <Text emoji>{page.record.title}</Text>
           <Text style={t.atoms.text_contrast_medium}>
             <Trans>
@@ -69,6 +73,23 @@ export function OfficialThreadPollDialog({
               />
             </TextField.Root>
           </View>
+          {revision ? (
+            <View>
+              <TextField.LabelText>
+                <Trans>What changed? (optional)</Trans>
+              </TextField.LabelText>
+              <TextField.Root>
+                <TextField.Input
+                  label={_(msg`What changed? (optional)`)}
+                  value={details}
+                  onChangeText={setDetails}
+                  maxLength={3000}
+                  editable={!poll.isPending}
+                  multiline
+                />
+              </TextField.Root>
+            </View>
+          ) : null}
           {options.map((option, index) => {
             const label = _(msg`Answer ${index + 1}`)
             return (
@@ -123,11 +144,16 @@ export function OfficialThreadPollDialog({
             disabled={!valid || poll.isPending}
             onPress={() =>
               poll.mutate(
-                {page, communityName, question: question.trim(), answers},
+                {
+                  page,
+                  question: question.trim(),
+                  answers,
+                  revisionOf: revision?.uri,
+                  details,
+                },
                 {
                   onSuccess: pollUri => {
-                    onPublished(pollUri)
-                    control.close()
+                    control.close(() => onPublished(pollUri))
                   },
                 },
               )

@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useEffectEvent,
@@ -41,6 +42,16 @@ export function useMessageDraft() {
   )
 }
 
+export function useAppendMessageDraft() {
+  const {dispatch} = useMessageDraftsContext()
+  return useCallback(
+    (convoId: string, text: string) => {
+      dispatch({type: 'append', convoId, text})
+    },
+    [dispatch],
+  )
+}
+
 export function useSaveMessageDraft(message: string) {
   const {currentConvoId} = useCurrentConvoId()
   const {dispatch} = useMessageDraftsContext()
@@ -63,11 +74,19 @@ type State = {[convoId: string]: string}
 type Actions =
   | {type: 'set'; convoId: string; draft: string}
   | {type: 'clear'; convoId: string}
+  | {type: 'append'; convoId: string; text: string}
 
 function reducer(state: State, action: Actions): State {
   switch (action.type) {
     case 'set':
       return {...state, [action.convoId]: action.draft}
+    case 'append': {
+      const draft = state[action.convoId]
+      return {
+        ...state,
+        [action.convoId]: draft ? draft + '\n' + action.text : action.text,
+      }
+    }
     case 'clear':
       return {...state, [action.convoId]: ''}
     default:

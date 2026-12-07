@@ -89,6 +89,7 @@ type BaseLinkProps = {
    * Whether the link should be opened through the redirect proxy.
    */
   shouldProxy?: boolean
+  preferNativeApp?: boolean
 
   /**
    * iOS only. Wraps the link in a peek menu: long-pressing previews the live
@@ -117,6 +118,7 @@ export function useLink({
   shareOnLongPress,
   overridePresentation,
   shouldProxy,
+  preferNativeApp,
 }: BaseLinkProps & {
   displayText: string
   overridePresentation?: boolean
@@ -146,7 +148,7 @@ export function useLink({
 
   const isExternal = isExternalUrl(href)
   const {linkWarningDialogControl} = useGlobalDialogsControlContext()
-  const openLink = useOpenLink()
+  const openLink = useOpenLink({preferNativeApp})
   const groupChatJoinIntent = useGroupChatJoinIntent()
 
   const onPress = useCallback(
@@ -306,6 +308,8 @@ export function useLink({
 export type LinkProps = Omit<BaseLinkProps, 'disableMismatchWarning'> &
   Omit<ButtonProps, 'onPress' | 'disabled'> & {
     overridePresentation?: boolean
+    /** Web-only relationship tokens for the link. */
+    rel?: string
     /**
      * Forwarded to the underlying `Button`, e.g. for a roving focus target.
      */
@@ -329,7 +333,9 @@ export function Link({
   download,
   shouldProxy,
   overridePresentation,
+  preferNativeApp,
   peek,
+  rel,
   ...rest
 }: LinkProps) {
   const {href, isExternal, onPress, onLongPress, openExternally} = useLink({
@@ -338,8 +344,9 @@ export function Link({
     action,
     onPress: outerOnPress,
     onLongPress: outerOnLongPress,
-    shouldProxy: shouldProxy,
+    shouldProxy,
     overridePresentation,
+    preferNativeApp,
   })
 
   // Peek is iOS-only and only makes sense for external web links.
@@ -361,7 +368,7 @@ export function Link({
       {...web({
         hrefAttrs: {
           target: download ? undefined : isExternal ? 'blank' : undefined,
-          rel: isExternal ? 'noopener noreferrer' : undefined,
+          rel: rel ?? (isExternal ? 'noopener noreferrer' : undefined),
           download,
         },
         dataSet: {

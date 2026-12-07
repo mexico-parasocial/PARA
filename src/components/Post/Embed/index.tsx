@@ -11,6 +11,7 @@ import {RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {Trans} from '@lingui/react/macro'
 import {useQueryClient} from '@tanstack/react-query'
 
+import {parseAtmoEventUrl} from '#/lib/api/atmo-events'
 import {getEmbedCreator} from '#/lib/at-card'
 import {makeProfileLink} from '#/lib/routes/links'
 import {getChatInviteCodeFromUrl} from '#/lib/strings/url-helpers'
@@ -44,6 +45,7 @@ import {
   type EmbedType,
   parseEmbed,
 } from '#/types/bsky/post'
+import {AtmoEventEmbed} from './AtmoEventEmbed'
 import {ChatInviteEmbed} from './ChatInviteEmbed'
 import {ExternalEmbed} from './ExternalEmbed'
 import {ModeratedFeedEmbed} from './FeedEmbed'
@@ -111,6 +113,14 @@ function MediaEmbed({
       )
     }
     case 'link': {
+      if (
+        rest.viewContext !== PostEmbedViewContext.ChatMessage &&
+        parseAtmoEventUrl(embed.view.external.uri)
+      ) {
+        return (
+          <ExternalCardEmbed embed={embed} Card={AtmoEventEmbed} {...rest} />
+        )
+      }
       const atProvider = getAtCardProvider(embed.view.external.uri)
       if (atProvider || isStandardSiteEmbed(embed.view.external)) {
         return (
@@ -165,7 +175,7 @@ function MediaEmbed({
 }
 
 /*
- * Renders rich external cards (AtCard, StandardSiteEmbed), respecting any
+ * Renders rich external cards, respecting any
  * moderation labels attached to the `viewExternal` itself. The SDK's
  * `moderatePost` only covers post-level labels, so the external view's labels
  * produce their own decision, merged into the card's `ContentHider` alongside
@@ -177,7 +187,7 @@ function ExternalCardEmbed({
   ...rest
 }: CommonProps & {
   embed: EmbedType<'link'>
-  Card: typeof AtCard | typeof StandardSiteEmbed
+  Card: typeof AtCard | typeof StandardSiteEmbed | typeof AtmoEventEmbed
 }) {
   const postModerationDecision = rest.moderation
   const moderationOpts = useModerationOpts()

@@ -9,7 +9,7 @@ import {useNavigation} from '@react-navigation/native'
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {type PlatformNavigationProp as NavigationProp} from '#/lib/routes/types'
 import {type Shadow} from '#/state/cache/types'
-import {useFeedFeedbackContext} from '#/state/feed-feedback'
+import {useFeedItemFeedback} from '#/features/feedFeedback'
 import {useHighlightMode, useHighlights} from '#/state/highlights'
 import {useRequireAuth} from '#/state/session'
 import {atoms as a, useBreakpoints} from '#/alf'
@@ -35,8 +35,7 @@ let PostControls = ({
   post,
   record,
   richText,
-  feedContext,
-  reqId,
+
   style,
   onPressReply,
   onPostReply,
@@ -50,8 +49,7 @@ let PostControls = ({
   post: Shadow<app.bsky.feed.defs.PostView>
   record: app.bsky.feed.post.Main
   richText: RichTextAPI
-  feedContext?: string | undefined
-  reqId?: string | undefined
+
   style?: StyleProp<ViewStyle>
   onPressReply: () => void
   onPostReply?: (postUri: string | undefined) => void
@@ -64,12 +62,14 @@ let PostControls = ({
   const ax = useAnalytics()
   const {t: l} = useLingui()
   const {openComposer} = useOpenComposer()
-  const {feedDescriptor} = useFeedFeedbackContext()
+  const {
+    send,
+    feedback: {feedDescriptor},
+  } = useFeedItemFeedback()
   const navigation = useNavigation<NavigationProp>()
   const {enterHighlightMode} = useHighlightMode()
   const {highlights, clearAll: clearAllHighlights} = useHighlights(post.uri)
   const requireAuth = useRequireAuth()
-  const {sendInteraction} = useFeedFeedbackContext()
   const isBlocked = Boolean(
     post.author.viewer?.blocking ||
     post.author.viewer?.blockedBy ||
@@ -109,12 +109,7 @@ let PostControls = ({
       return
     }
 
-    sendInteraction({
-      item: post.uri,
-      event: 'app.bsky.feed.defs#interactionQuote',
-      feedContext,
-      reqId,
-    })
+    send('app.bsky.feed.defs#interactionQuote', post.uri)
     ax.metric('post:clickQuotePost', {
       uri: post.uri,
       authorDid: post.author.did,
@@ -129,12 +124,7 @@ let PostControls = ({
   }
 
   const onShare = () => {
-    sendInteraction({
-      item: post.uri,
-      event: 'app.bsky.feed.defs#interactionShare',
-      feedContext,
-      reqId,
-    })
+    send('app.bsky.feed.defs#interactionShare', post.uri)
   }
 
   const secondaryControlSpacingStyles = useSecondaryControlSpacingStyles({
@@ -239,8 +229,7 @@ let PostControls = ({
         <PostMenuButton
           testID="postDropdownBtn"
           post={post}
-          postFeedContext={feedContext}
-          postReqId={reqId}
+
           big={big}
           record={record}
           richText={richText}

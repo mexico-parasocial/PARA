@@ -1,9 +1,8 @@
 {
-	"Potentially Dangerous Link": "Potentially Dangerous Link",
-	"Blocked Link": "Blocked Link",
-	"This link may be malicious. You should proceed at your own risk.": "This link may be malicious. You should proceed at your own risk.",
-	"This link has been identified as malicious and has blocked for your safety.": "This link has been identified as malicious and has blocked for your safety.",
-	"Continue Anyway": "Continue Anyway",
-	"Return to Bluesky": "Return to Bluesky",
-	"Return to PARA": "Return to PARA"
+  "Warning": "Warning",
+  "Blocked Link": "Blocked Link",
+  "This link may violate PARA’s Community Guidelines. Proceed with caution.": "This link may violate PARA’s Community Guidelines. Proceed with caution.",
+  "This link has been disabled because it violates PARA’s Community Guidelines.": "This link has been disabled because it violates PARA’s Community Guidelines.",
+  "Continue Anyway": "Continue Anyway",
+  "Return to PARA": "Return to PARA"
 }

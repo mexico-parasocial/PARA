@@ -1,6 +1,8 @@
+import {useContext} from 'react'
 import {type AtmospherePublicationCardData} from '#/screens/Atmosphere/data/exploreData'
 import {atoms as a, useTheme, utils} from '#/alf'
 import {PublicationCard as SharedPublicationCard} from '#/components/Post/Embed/StandardSiteEmbed'
+import {AtmosphereMetricsContext} from '#/screens/Atmosphere/metrics'
 import type * as ssTypes from '#/components/Post/Embed/StandardSiteEmbed/types'
 import {type ExploreGalleryFocusProps} from './ExploreGallery'
 
@@ -14,6 +16,7 @@ export function PublicationCard({
   galleryFocus?: ExploreGalleryFocusProps
 }) {
   const t = useTheme()
+  const metric = useContext(AtmosphereMetricsContext)
   const {accentRGB, accentForegroundRGB} = publication.view.source?.theme || {}
   let themeColors: ssTypes.ThemeColors = {
     custom: false,
@@ -34,17 +37,20 @@ export function PublicationCard({
 
   return (
     <SharedPublicationCard
-      hideSubscribe
       view={publication.view}
       themeColors={themeColors}
       style={[a.flex_grow, width ? {width} : undefined]}
-      linkProps={
-        galleryFocus && {
-          ref: galleryFocus.focusRef,
-          tabIndex: galleryFocus.tabIndex,
-          onFocus: galleryFocus.onFocus,
-        }
+      onPress={() =>
+        metric?.('atmosphere:content:press', {
+          tab: 'explore',
+          collection: 'site.standard.publication',
+        })
       }
+      linkProps={{
+        ref: galleryFocus?.focusRef,
+        tabIndex: galleryFocus?.tabIndex,
+        onFocus: galleryFocus?.onFocus,
+      }}
     />
   )
 }

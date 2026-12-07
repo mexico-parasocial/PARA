@@ -4,6 +4,7 @@ import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 
+import {findAtmoEventUrl} from '#/lib/api/atmo-events'
 import {type PlatformNavigationProp} from '#/lib/routes/types'
 import {postUriToRelativePath} from '#/lib/strings/url-helpers'
 import {useCabildeoQuery} from '#/state/queries/cabildeo'
@@ -13,6 +14,7 @@ import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import {Link} from '#/components/Link'
 import {H1, Text} from '#/components/Typography'
+import {OfficialThreadEvent} from './OfficialThreadEvent'
 import {OfficialThreadPollSummary} from './OfficialThreadPollSummary'
 
 export function OfficialThreadTimeline({
@@ -54,6 +56,7 @@ export function OfficialThreadTimeline({
     <View style={a.gap_md}>
       <H1 emoji>{record.title}</H1>
       {record.body ? <Text emoji>{record.body}</Text> : null}
+      <OfficialThreadEvent uri={findAtmoEventUrl(record.body)} />
       {discussionPath ? (
         <Link
           to={discussionPath}

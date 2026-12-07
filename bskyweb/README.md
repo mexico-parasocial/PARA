@@ -36,6 +36,32 @@ In this directory (`bskyweb/`):
 The easiest way to configure the daemon is to copy `example.env` to `.env` and
 fill in auth values there.
 
+## Web app statics: embedded and remote modes
+
+`bskyweb` serves the web app's build output (`static/_expo/`, `static/assets/`)
+and the template fragments that load it (`templates/scripts.html`,
+`templates/fonts.html`) in one of two modes:
+
+- **Embedded mode** (default, `BSKY_APP_VERSION` unset): serves the build
+  embedded in the binary at compile time, produced by `pnpm build-web`. Local
+  development and Render use this mode.
+- **Remote mode** (`BSKY_APP_VERSION` set to a social-app commit SHA): serves
+  that build from a private S3 bucket. Set `BSKY_APP_STATICS_BUCKET` and
+  `BSKY_APP_STATICS_REGION` explicitly and grant the runtime AWS identity read
+  access to the build prefix. To publish a Para build under `<commit SHA>/`,
+  configure `PARA_WEB_STATICS_ROLE`, `PARA_WEB_STATICS_BUCKET`,
+  `PARA_WEB_STATICS_REGION` and `PARA_DOMAIN`, then dispatch
+  `publish-web-statics` with that SHA. The role needs write access to the
+  bucket prefix. The web build uses the Google Maps keys required by
+  `app.config.js`. Para also publishes embedded builds via `para-web-image`.
+
+In remote mode nothing is downloaded at startup. Each file is fetched the first
+time it's needed and kept in memory for the life of the process, and concurrent
+requests for the same file share one download. Until the fragments can be
+loaded, `/` returns a 500, so the pod doesn't become ready. Everything else
+(page templates, favicons, `robots.txt`, etc.) always comes from the binary.
+Debug mode ignores `BSKY_APP_VERSION`.
+
 ## Feature-gate fallback
 
 By default, `bskyweb` fetches the public GrowthBook configuration on startup and

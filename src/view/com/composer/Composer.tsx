@@ -266,7 +266,7 @@ export const ComposePost = ({
   const emptyPostsPromptControl = Prompt.usePromptControl()
   const skipEmptyConfirmedRef = useRef(false)
   // const loadDraftMedia = useLoadDraft() // Removed
-  const {mutateAsync: saveDraft, isPending: _isSavingDraft} =
+  const {mutateAsync: saveDraft, isPending: isSavingDraft} =
     useSaveDraftMutation()
   const {mutate: cleanupPublishedDraft} = useCleanupPublishedDraftMutation()
   const {closeAllDialogs} = useDialogStateControlContext()
@@ -942,6 +942,7 @@ export const ComposePost = ({
   )
 
   const onPressCancel = useCallback(() => {
+    if (isSavingDraft) return
     if (textInputRef.current?.maybeClosePopup()) {
       return
     } else if (
@@ -1095,7 +1096,7 @@ export const ComposePost = ({
   }, [thread.posts])
 
   const onPressPublish = useCallback(async () => {
-    if (isPublishing) {
+    if (isPublishing || isSavingDraft) {
       return
     }
 
@@ -1437,6 +1438,7 @@ export const ComposePost = ({
     pdsClient,
     canPost,
     isPublishing,
+    isSavingDraft,
     currentLanguages,
     onClose,
     onPost,
@@ -1622,6 +1624,7 @@ export const ComposePost = ({
             isReply={!!replyTo}
             isPublishQueued={publishOnUpload}
             isPublishing={isPublishing}
+            isSavingDraft={isSavingDraft}
             isThread={thread.posts.length > 1}
             publishingStage={publishingStage}
             topBarAnimatedStyle={topBarAnimatedStyle}
@@ -1637,6 +1640,7 @@ export const ComposePost = ({
                 isEmpty={isComposerEmpty}
                 isDirty={composerState.isDirty}
                 isEditingDraft={!!composerState.draftId}
+                isSaving={isSavingDraft}
                 textLength={thread.posts[0].richtext.text.length}
               />
             }>
@@ -2027,6 +2031,7 @@ function ComposerTopBar({
   isReply,
   isPublishQueued,
   isPublishing,
+  isSavingDraft,
   isThread,
   publishingStage,
   onCancel,
@@ -2036,6 +2041,7 @@ function ComposerTopBar({
   draftsButton,
 }: {
   isPublishing: boolean
+  isSavingDraft: boolean
   publishingStage: string
   canPost: boolean
   isReply: boolean
@@ -2067,6 +2073,7 @@ function ComposerTopBar({
           size="small"
           style={[a.rounded_full, a.py_sm, {paddingLeft: 7, paddingRight: 7}]}
           onPress={onCancel}
+          disabled={isSavingDraft}
           accessibilityHint={i18n._(
             msg`Closes post composer and discards post draft`,
           )}>
@@ -2130,7 +2137,7 @@ function ComposerTopBar({
             ]}
             hoverStyle={{backgroundColor: t.palette.primary_600}}
             onPress={onPublish}
-            disabled={!canPost || isPublishQueued}>
+            disabled={!canPost || isPublishQueued || isSavingDraft}>
             <ButtonText style={[a.text_md]} maxFontSizeMultiplier={2}>
               {isReply ? (
                 <Trans context="action">Reply</Trans>

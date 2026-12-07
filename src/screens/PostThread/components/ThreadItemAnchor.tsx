@@ -28,14 +28,13 @@ import {
   usePostShadow,
 } from '#/state/cache/post-shadow'
 import {useProfileShadow} from '#/state/cache/profile-shadow'
-import {FeedFeedbackProvider, useFeedFeedback} from '#/state/feed-feedback'
+import {useFeedItemFeedback} from '#/features/feedFeedback'
 import {useHighlights} from '#/state/highlights/useHighlights'
 import {useLanguagePrefs} from '#/state/preferences'
 import {type ThreadItem} from '#/state/queries/usePostThread/types'
 import {useSession} from '#/state/session'
 import {type OnPostSuccessData} from '#/state/shell/composer'
 import {useMergedThreadgateHiddenReplies} from '#/state/threadgate-hidden-replies'
-import {type PostSource} from '#/state/unstable-post-source'
 import {PreviewableUserAvatar} from '#/view/com/util/UserAvatar'
 import {LikesStat} from '#/screens/PostThread/components/LikesStat'
 import {ThreadItemAnchorFollowButton} from '#/screens/PostThread/components/ThreadItemAnchorFollowButton'
@@ -73,17 +72,16 @@ import {WhoCanReply} from '#/components/WhoCanReply'
 import {Features, useAnalytics} from '#/analytics'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
+import {PostViewCount} from './PostViewCount'
 
 export function ThreadItemAnchor({
   item,
   onPostSuccess,
   threadgateRecord,
-  postSource,
 }: {
   item: Extract<ThreadItem, {type: 'threadPost'}>
   onPostSuccess?: (data: OnPostSuccessData) => void
   threadgateRecord?: app.bsky.feed.threadgate.Main
-  postSource?: PostSource
 }) {
   const postShadow = usePostShadow(item.value.post)
   const threadRootUri = item.value.post.record.reply?.root?.uri || item.uri
@@ -102,7 +100,6 @@ export function ThreadItemAnchor({
       postShadow={postShadow}
       onPostSuccess={onPostSuccess}
       threadgateRecord={threadgateRecord}
-      postSource={postSource}
     />
   )
 }
@@ -179,20 +176,18 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
   postShadow,
   onPostSuccess,
   threadgateRecord,
-  postSource,
 }: {
   item: Extract<ThreadItem, {type: 'threadPost'}>
   isRoot: boolean
   postShadow: Shadow<app.bsky.feed.defs.PostView>
   onPostSuccess?: (data: OnPostSuccessData) => void
   threadgateRecord?: app.bsky.feed.threadgate.Main
-  postSource?: PostSource
 }) {
   const t = useTheme()
   const {t: _} = useLingui()
   const {openComposer} = useOpenComposer()
-  const {currentAccount, hasSession} = useSession()
-  const feedFeedback = useFeedFeedback(postSource?.feedSourceInfo, hasSession)
+  const {currentAccount} = useSession()
+  const {feedback: feedFeedback, send} = useFeedItemFeedback()
   const formatPostStatCount = useFormatPostStatCount()
   const ax = useAnalytics()
 
@@ -276,14 +271,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
       logContext: 'PostReply',
     })
 
-    if (postSource) {
-      feedFeedback.sendInteraction({
-        item: post.uri,
-        event: 'app.bsky.feed.defs#interactionReply',
-        feedContext: postSource.post.feedContext,
-        reqId: postSource.post.reqId,
-      })
-    }
+    send('app.bsky.feed.defs#interactionReply', post.uri)
   })
 
   const onOpenAuthor = () => {
@@ -293,14 +281,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
       logContext: 'PostThreadItem',
       feedDescriptor: feedFeedback.feedDescriptor,
     })
-    if (postSource) {
-      feedFeedback.sendInteraction({
-        item: post.uri,
-        event: 'app.bsky.feed.defs#clickthroughAuthor',
-        feedContext: postSource.post.feedContext,
-        reqId: postSource.post.reqId,
-      })
-    }
+    send('app.bsky.feed.defs#clickthroughAuthor', post.uri)
   }
 
   const onOpenEmbed = () => {
@@ -310,14 +291,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
       logContext: 'PostThreadItem',
       feedDescriptor: feedFeedback.feedDescriptor,
     })
-    if (postSource) {
-      feedFeedback.sendInteraction({
-        item: post.uri,
-        event: 'app.bsky.feed.defs#clickthroughEmbed',
-        feedContext: postSource.post.feedContext,
-        reqId: postSource.post.reqId,
-      })
-    }
+    send('app.bsky.feed.defs#clickthroughEmbed', post.uri)
   }
 
   return (
@@ -543,19 +517,15 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
                 marginLeft: -5,
               },
             ]}>
-            <FeedFeedbackProvider value={feedFeedback}>
-              <PostControls
-                big
-                post={postShadow}
-                record={record}
-                richText={richText}
-                onPressReply={onPressReply}
-                logContext="PostThreadItem"
-                threadgateRecord={threadgateRecord}
-                feedContext={postSource?.post?.feedContext}
-                reqId={postSource?.post?.reqId}
-              />
-            </FeedFeedbackProvider>
+            <PostControls
+              big
+              post={postShadow}
+              record={record}
+              richText={richText}
+              onPressReply={onPressReply}
+              logContext="PostThreadItem"
+              threadgateRecord={threadgateRecord}
+            />
           </View>
           <DebugFieldDisplay subject={post} />
         </View>
@@ -613,13 +583,19 @@ function ExpandedPostDetails({
   return (
     <View style={[a.gap_md, a.pt_md, a.align_start]}>
       <BackdatedPostIndicator post={post} />
-      <View style={[a.flex_row, a.align_center, a.flex_wrap, a.gap_sm]}>
-        <Text style={[a.text_xs, t.atoms.text_contrast_high]}>
+      <View
+        style={[
+          a.self_stretch,
+          a.flex_row,
+          a.align_center,
+          a.flex_wrap,
+          a.gap_sm,
+        ]}>
+        <Text
+          style={[a.text_sm, t.atoms.text_contrast_medium, {maxWidth: '100%'}]}>
           {niceDate(i18n, post.indexedAt, 'dot separated')}
         </Text>
-        {isRootPost && (
-          <WhoCanReply post={post} isThreadAuthor={isThreadAuthor} />
-        )}
+        <PostViewCount post={post} />
         {needsTranslation && (
           <>
             <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
@@ -639,6 +615,11 @@ function ExpandedPostDetails({
               <Trans>Translate</Trans>
             </InlineLinkText>
           </>
+        )}
+        {isRootPost && (
+          <View style={{marginStart: 'auto'}}>
+            <WhoCanReply post={post} isThreadAuthor={isThreadAuthor} plain />
+          </View>
         )}
       </View>
     </View>

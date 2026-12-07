@@ -18,7 +18,7 @@ import {usePreferencesQuery} from '#/state/queries/preferences'
 import {useRequireAuth, useSession} from '#/state/session'
 import {ProfileMenu} from '#/view/com/profile/ProfileMenu'
 import {atoms as a, tokens, useTheme} from '#/alf'
-import {Button, ButtonText} from '#/components/Button'
+import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {type DialogOuterProps, useDialogControl} from '#/components/Dialog'
 import {MessageProfileButton} from '#/components/dms/MessageProfileButton'
 import {
@@ -31,7 +31,11 @@ import {RichText} from '#/components/RichText'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
-import {CHAT_ENABLED, IS_IOS} from '#/env'
+import {InviteFriendsDialog} from '#/features/inviteFriends'
+import {ProfileHeaderLinks} from '#/features/profileLinks'
+import {ArrowShareRight_Stroke2_Corner2_Rounded as ShareIcon} from '#/components/icons/ArrowShareRight'
+import {GermButton} from '../components/GermButton'
+import {CHAT_ENABLED, IS_IOS, IS_NATIVE} from '#/env'
 import {type app} from '#/lexicons'
 import {ProfileHeaderDisplayName} from './DisplayName'
 import {EditProfileDialog} from './EditProfileDialog'
@@ -118,10 +122,10 @@ let ProfileHeaderLabeler = ({
         </View>
         <View style={[a.flex_col, a.gap_2xs, a.pt_2xs, a.pb_md]}>
           <ProfileHeaderDisplayName profile={profile} moderation={moderation} />
-          <ProfileHeaderHandle profile={profile} />
+          <ProfileHeaderHandle profile={profile} moderation={moderation} />
         </View>
         {!isPlaceholderProfile && (
-          <>
+          <View style={a.gap_md}>
             {isSelf && <ProfileHeaderMetrics profile={profile} />}
             {descriptionRT && !moderation.ui('profileView').blur ? (
               <View pointerEvents="auto">
@@ -136,6 +140,19 @@ let ProfileHeaderLabeler = ({
                 />
               </View>
             ) : undefined}
+            <ProfileHeaderLinks
+              profile={profile}
+              hidden={!!moderation.ui('profileView').blur}
+              germButton={
+                !moderation.ui('profileView').blur &&
+                profile.associated?.germ ? (
+                  <GermButton
+                    germ={profile.associated.germ}
+                    profile={profile}
+                  />
+                ) : undefined
+              }
+            />
             {!isAppLabeler(profile.did) && (
               <View style={[a.flex_row, a.gap_xs, a.align_center, a.pt_lg]}>
                 <Button
@@ -191,7 +208,7 @@ let ProfileHeaderLabeler = ({
                 )}
               </View>
             )}
-          </>
+          </View>
         )}
       </View>
     </ProfileHeaderShell>
@@ -242,6 +259,7 @@ export function HeaderLabelerButtons({
   const requireAuth = useRequireAuth()
   const haptics = useHaptics()
   const editProfileControl = useDialogControl()
+  const shareControl = useDialogControl()
   const {data: preferences} = usePreferencesQuery()
   const {
     mutateAsync: toggleSubscription,
@@ -304,7 +322,24 @@ export function HeaderLabelerButtons({
               <Trans>Edit Profile</Trans>
             </ButtonText>
           </Button>
+          {IS_NATIVE && (
+            <Button
+              testID="profileHeaderShareButton"
+              size="small"
+              color="secondary"
+              shape="round"
+              hitSlop={{top: 6, bottom: 6, left: 2, right: 2}}
+              label={_(msg`Invite friends`)}
+              onPress={() => {
+                haptics.tap()
+                ax.metric('invite:dialog:open', {logContext: 'ProfileHeader'})
+                shareControl.open()
+              }}>
+              <ButtonIcon icon={ShareIcon} />
+            </Button>
+          )}
           <EditProfileDialog profile={profile} control={editProfileControl} />
+          {IS_NATIVE && <InviteFriendsDialog control={shareControl} />}
         </>
       ) : !isAppLabeler(profile.did) && !minimal ? (
         // hidden in the minimal header, because it's not shadowed so the two buttons

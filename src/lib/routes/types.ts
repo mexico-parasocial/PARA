@@ -273,6 +273,12 @@ export type CommonNavigatorParams = {
     officialThread?: boolean
     agoraThread?: boolean
   }
+  AgoraThread: {
+    communityUri: string
+    communityName: string
+    communityId?: string
+    slug: string
+  }
 }
 
 export type BottomTabNavigatorParams = {

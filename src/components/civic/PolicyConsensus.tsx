@@ -1,5 +1,5 @@
 import {View} from 'react-native'
-import {Trans} from '@lingui/react/macro'
+import {Plural, Trans} from '@lingui/react/macro'
 
 import {
   formatSignal,
@@ -212,6 +212,9 @@ export function PolicyConsensusPanel({tally}: {tally: PolicyTally | null}) {
 
   const average = parseSignalAverage(tally.signalAverage)
   const progress = getQuorumProgress(tally)
+  // The quorum can be met before every ballot is in: the AppView reads each
+  // missing ballot as a mild one against the leading side (OD-10 §7.8).
+  const missing = Math.max(0, tally.quorumTarget - tally.voteCount)
   const nearest = Math.round(average)
 
   return (
@@ -274,13 +277,20 @@ export function PolicyConsensusPanel({tally}: {tally: PolicyTally | null}) {
           />
         </View>
         <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
-          {tally.quorumMet ? (
+          {missing === 0 ? (
             <Trans>Quórum alcanzado.</Trans>
+          ) : tally.quorumMet ? (
+            <Plural
+              value={missing}
+              one="El resultado ya cuenta: el voto que falta para el quórum no lo cambiaría."
+              other="El resultado ya cuenta: los # votos que faltan para el quórum no lo cambiarían."
+            />
           ) : (
-            <Trans>
-              Faltan {Math.max(0, tally.quorumTarget - tally.voteCount)} votos
-              para que el resultado cuente.
-            </Trans>
+            <Plural
+              value={missing}
+              one="Aún no cuenta: el voto que falta para el quórum podría cambiar el resultado."
+              other="Aún no cuenta: los # votos que faltan para el quórum podrían cambiar el resultado."
+            />
           )}
         </Text>
       </View>

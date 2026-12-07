@@ -1,4 +1,4 @@
-import {type Client, type LexMap} from '@atproto/lex'
+import {type $Typed, type Client, type LexMap} from '@atproto/lex'
 import {
   type AtIdentifierString,
   type AtUriString,
@@ -8,6 +8,7 @@ import {
   type UriString,
 } from '@atproto/syntax'
 
+import {findAtmoEventUrl, parseAtmoEventUrl} from '#/lib/api/atmo-events'
 import {DEFAULT_SERVICE} from '#/lib/constants'
 import {app, com} from '#/lexicons'
 import {PARA_POST_COLLECTION} from '../para-lexicons'
@@ -153,8 +154,18 @@ export class ParaFeedAPI implements FeedAPI {
         $type: 'app.bsky.embed.images#view',
         images,
       }
+    } else if (rawEmbed?.$type === 'app.bsky.embed.external') {
+      const external = rawEmbed.external
+      if (isObjectRecord(external) && typeof external.uri === 'string') {
+        embed = makeAtmoEventPreview(
+          external.uri,
+          typeof external.title === 'string' ? external.title : undefined,
+          typeof external.description === 'string'
+            ? external.description
+            : undefined,
+        )
+      }
     }
-    // TODO: Support other embeds if needed.
 
     // Ensure langs exists for validation/filtering
     if (!val.langs || !Array.isArray(val.langs)) {
@@ -337,6 +348,10 @@ export function hydrateParaPostView(
     flairs: paraPost.flairs ?? [],
     postType: paraPost.postType,
   }
+  // PARA's indexed timeline and thread responses carry the text but omit
+  // embed metadata. Recover the event link so those posts can show the card.
+  const eventUrl = findAtmoEventUrl(paraPost.text)
+  const embed = eventUrl ? makeAtmoEventPreview(eventUrl) : undefined
 
   return {
     post: {
@@ -344,6 +359,7 @@ export function hydrateParaPostView(
       cid: paraPost.cid,
       author: authorView,
       record: record,
+      embed,
       indexedAt: paraPost.createdAt as DatetimeString,
       likeCount: 0,
       replyCount: 0,
@@ -352,6 +368,18 @@ export function hydrateParaPostView(
       viewer: {},
       labels: [],
     },
+  }
+}
+
+function makeAtmoEventPreview(
+  uri: string,
+  title = '',
+  description = '',
+): $Typed<app.bsky.embed.external.View> | undefined {
+  if (!parseAtmoEventUrl(uri)) return
+  return {
+    $type: 'app.bsky.embed.external#view',
+    external: {uri: uri as UriString, title, description},
   }
 }
 

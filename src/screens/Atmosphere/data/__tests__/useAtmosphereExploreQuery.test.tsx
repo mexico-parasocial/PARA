@@ -11,6 +11,10 @@ jest.mock('#/state/preferences/languages', () => ({
   useLanguagePrefs: jest.fn(),
 }))
 
+jest.mock('#/state/queries/preferences', () => ({
+  usePreferencesQuery: () => ({data: undefined}),
+}))
+
 jest.mock('#/state/session', () => ({
   useAppviewClient: jest.fn(),
 }))
@@ -63,7 +67,7 @@ describe('useAtmosphereExploreQuery', () => {
       {langs: ['en']},
       {
         signal: expect.any(AbortSignal),
-        headers: {'Accept-Language': 'en'},
+        headers: {'Accept-Language': 'en', 'X-Bsky-Topics': ''},
       },
     )
   })
@@ -87,7 +91,7 @@ describe('useAtmosphereExploreQuery', () => {
         languages.length ? {langs: languages} : {},
         {
           signal: expect.any(AbortSignal),
-          headers: {'Accept-Language': header},
+          headers: {'Accept-Language': header, 'X-Bsky-Topics': ''},
         },
       )
     },
@@ -112,7 +116,7 @@ describe('useAtmosphereExploreQuery', () => {
       {langs: ['fr', 'en']},
       {
         signal: expect.any(AbortSignal),
-        headers: {'Accept-Language': 'fr,en'},
+        headers: {'Accept-Language': 'fr,en', 'X-Bsky-Topics': ''},
       },
     )
     expect(queryClient.getQueryCache().getAll()).toHaveLength(2)

@@ -147,8 +147,7 @@ beforeEach(() => {
 })
 
 describe.each([true, false])('PublicationCard (gtPhone: %s)', gtPhone => {
-  /* The Atmosphere card hides the CTA on wide layouts (`hideSubscribe`). */
-  const linkCount = gtPhone ? 1 : 2
+  const linkCount = 2
 
   beforeEach(() => {
     mockBreakpoints.gtPhone = gtPhone

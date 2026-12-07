@@ -3,12 +3,15 @@ import {Trans, useLingui} from '@lingui/react/macro'
 
 import {type FeedPostNumbering} from '#/lib/api/feed-manip'
 import {atoms as a, ios, platform, useTheme} from '#/alf'
+import {useNativeFontScale} from '#/alf/util/dimensions'
 
 /**
  * How far the inline badge is nudged below the text baseline. Android's
  * containing `RichText` reserves matching room via `suffixOffset`.
  */
 export const POST_NUMBER_INLINE_OFFSET = 6
+
+const IOS_SYSTEM_FONT_DESCENT = 0.2412
 
 export type ThreadItemPostNumbering = FeedPostNumbering
 
@@ -32,6 +35,7 @@ export function ThreadItemPostNumber({
 }) {
   const t = useTheme()
   const {t: l} = useLingui()
+  const nativeFontScale = useNativeFontScale()
   const shouldRender = useHasThreadItemPostNumber(value)
   const index = value?.opThreadPostIndex
   const count = value?.opThreadPostCount
@@ -55,7 +59,17 @@ export function ThreadItemPostNumber({
         inline
           ? platform({
               android: {transform: [{translateY: POST_NUMBER_INLINE_OFFSET}]},
-              ios: {transform: [{translateY: a.py_2xs.paddingBottom}]},
+              ios: {
+                transform: [
+                  {
+                    translateY:
+                      a.py_2xs.paddingBottom +
+                      a.text_xs.fontSize *
+                        nativeFontScale *
+                        IOS_SYSTEM_FONT_DESCENT,
+                  },
+                ],
+              },
               web: {
                 // Inline views inherit the surrounding line height on web. Keep
                 // the badge at its usual size when emoji-only text enlarges it.
