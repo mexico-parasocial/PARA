@@ -1,0 +1,39 @@
+{
+  "lexicon": 1,
+  "id": "com.para.feed.getPostCollaborators",
+  "defs": {
+    "main": {
+      "type": "query",
+      "description": "The author and co-authors of a post, in display order. The post's author also sees pending invitations.",
+      "parameters": {
+        "type": "params",
+        "required": ["post"],
+        "properties": {
+          "post": { "type": "string", "format": "at-uri" }
+        }
+      },
+      "output": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["post", "collaborators"],
+          "properties": {
+            "post": { "type": "string", "format": "at-uri" },
+            "author": {
+              "type": "ref",
+              "ref": "app.bsky.actor.defs#profileViewBasic"
+            },
+            "collaborators": {
+              "type": "array",
+              "items": {
+                "type": "ref",
+                "ref": "com.para.feed.defs#collaboratorView"
+              }
+            }
+          }
+        }
+      },
+      "errors": [{ "name": "NotFound" }]
+    }
+  }
+}

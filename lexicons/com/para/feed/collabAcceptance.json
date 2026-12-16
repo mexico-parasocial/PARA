@@ -1,0 +1,23 @@
+{
+  "lexicon": 1,
+  "id": "com.para.feed.collabAcceptance",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "An account's acceptance of an invitation to co-author a post. It counts only while the author's com.para.feed.collab for that post lists this account. Deleting it leaves the collaboration.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["subject", "createdAt"],
+        "properties": {
+          "subject": {
+            "type": "ref",
+            "ref": "com.atproto.repo.strongRef",
+            "description": "The post being co-authored."
+          },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}

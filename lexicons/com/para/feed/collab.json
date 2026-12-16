@@ -1,0 +1,37 @@
+{
+  "lexicon": 1,
+  "id": "com.para.feed.collab",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "Accounts the author invites to co-author a post. The record key must match the post's, and the post must be the author's own root post. An invitee becomes a collaborator only once they publish a com.para.feed.collabAcceptance for the post; until then this record grants nothing.",
+      "key": "tid",
+      "record": {
+        "type": "object",
+        "required": ["post", "invitees", "createdAt"],
+        "properties": {
+          "post": {
+            "type": "string",
+            "format": "at-uri",
+            "description": "The post being co-authored, in the same repo and with the same record key."
+          },
+          "invitees": {
+            "type": "array",
+            "maxLength": 5,
+            "description": "Invited accounts in display order.",
+            "items": { "type": "ref", "ref": "#invitee" }
+          },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    },
+    "invitee": {
+      "type": "object",
+      "required": ["did", "invitedAt"],
+      "properties": {
+        "did": { "type": "string", "format": "did" },
+        "invitedAt": { "type": "string", "format": "datetime" }
+      }
+    }
+  }
+}

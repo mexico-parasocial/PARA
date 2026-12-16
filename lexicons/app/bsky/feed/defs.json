@@ -63,6 +63,11 @@
           "type": "integer",
           "description": "PARA: net public reactions (up minus down). A viewer's signed vote overrides their like."
         },
+        "collab": {
+          "type": "ref",
+          "ref": "com.para.feed.defs#collabView",
+          "description": "PARA: the post's co-authors. Absent when it has none."
+        },
         "quoteCount": {
           "type": "integer"
         },

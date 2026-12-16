@@ -57,6 +57,10 @@ import {ContentHider} from '#/components/moderation/ContentHider'
 import {PostAlerts} from '#/components/moderation/PostAlerts'
 import * as ReportDialogMetadataContext from '#/components/moderation/ReportDialog/ReportDialogMetadataContext'
 import {type AppModerationCause} from '#/components/Pills'
+import {
+  CollabAvatarBadge,
+  hasCollaborators,
+} from '#/components/Post/Collab/CollabByline'
 import {Embed} from '#/components/Post/Embed'
 import {PostEmbedViewContext} from '#/components/Post/Embed/types'
 import {KnownLikers} from '#/components/Post/KnownLikers'
@@ -389,14 +393,19 @@ let FeedItemInner = ({
 
         <View style={styles.layout}>
           <View style={styles.layoutAvi}>
-            <PreviewableUserAvatar
-              size={42}
-              profile={post.author}
-              moderation={moderation.ui('avatar')}
-              type={post.author.associated?.labeler ? 'labeler' : 'user'}
-              onBeforePress={onOpenAuthor}
-              live={live}
-            />
+            <View>
+              <PreviewableUserAvatar
+                size={42}
+                profile={post.author}
+                moderation={moderation.ui('avatar')}
+                type={post.author.associated?.labeler ? 'labeler' : 'user'}
+                onBeforePress={onOpenAuthor}
+                live={live}
+              />
+              {hasCollaborators(post.collab) && (
+                <CollabAvatarBadge collab={post.collab} authorSize={42} />
+              )}
+            </View>
             {isPolicyPostRecord(record) && (
               <>
                 <View
@@ -406,7 +415,7 @@ let FeedItemInner = ({
                   ]}
                 />
                 <View style={{marginTop: 8, alignItems: 'center'}}>
-<PolicyBallotControl policyUri={post.uri} />
+                  <PolicyBallotControl policyUri={post.uri} />
                 </View>
               </>
             )}
@@ -461,6 +470,8 @@ let FeedItemInner = ({
               moderation={moderation}
               timestamp={post.indexedAt}
               postHref={href}
+              postUri={post.uri}
+              collab={post.collab}
               onOpenAuthor={onOpenAuthor}
               partyShield={partyShield}
               postFlairs={postBadges.length ? postBadges : undefined}

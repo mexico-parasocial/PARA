@@ -55,6 +55,10 @@ import {InlineLinkText, Link} from '#/components/Link'
 import {ContentHider} from '#/components/moderation/ContentHider'
 import {PostAlerts} from '#/components/moderation/PostAlerts'
 import {type AppModerationCause} from '#/components/Pills'
+import {
+  CollabByline,
+  hasCollaborators,
+} from '#/components/Post/Collab/CollabByline'
 import {Embed, PostEmbedViewContext} from '#/components/Post/Embed'
 import {KnownLikers} from '#/components/Post/KnownLikers'
 import {PostFlairStrip} from '#/components/Post/PostFlairStrip'
@@ -397,6 +401,16 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
             />
           </View>
         </View>
+        {hasCollaborators(post.collab) && (
+          <View style={[a.flex_row, a.pb_md]}>
+            <CollabByline
+              postUri={post.uri}
+              author={post.author}
+              collab={post.collab}
+              variant="standalone"
+            />
+          </View>
+        )}
         <View style={[a.pb_sm]}>
           {postBadges.length ? (
             <View style={[a.pb_sm]}>

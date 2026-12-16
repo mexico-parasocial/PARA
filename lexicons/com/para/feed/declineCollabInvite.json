@@ -1,0 +1,25 @@
+{
+  "lexicon": 1,
+  "id": "com.para.feed.declineCollabInvite",
+  "defs": {
+    "main": {
+      "type": "procedure",
+      "description": "Declines an invitation to co-author a post, or undoes a decline. The decline is kept by the AppView, not in any repo, so it is never public. Accepting later is still possible.",
+      "input": {
+        "encoding": "application/json",
+        "schema": {
+          "type": "object",
+          "required": ["post"],
+          "properties": {
+            "post": { "type": "string", "format": "at-uri" },
+            "undo": {
+              "type": "boolean",
+              "default": false,
+              "description": "Withdraw an earlier decline."
+            }
+          }
+        }
+      }
+    }
+  }
+}

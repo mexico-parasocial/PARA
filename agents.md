@@ -725,6 +725,22 @@ decision is made.
 
 ---
 
+## 2026-11-17: Collab posts (phase 1, read-only)
+
+- A post can have co-authors; design and build status in
+  `docs/collab-posts-spec.md`. Hydrated post views carry `collab`
+  (`com.para.feed.defs#collabView`), added to PARA's `app.bsky.feed.defs`
+  override. It lists only collaborators who accepted and are not blocked.
+- A collaborator puts the post on their followers' timelines. It is
+  co-authorship, never a repost: do not route it through repost UI or
+  `reasonRepost` (see the no-reposts rule below).
+- `PostMeta` takes `postUri` and `collab` and replaces the handle with "and
+  luis" / "and 3 more"; `#/components/Post/Collab` holds the byline, the avatar
+  badge and the Colaboradores sheet. Lightweight `com.para.feed.*` views have no
+  collaborators yet.
+- Local evidence only: not seen rendered, and the AppView half is unmerged
+  (WatZappa `feat/collab-posts`).
+
 ## 2026-11-11: Communities are accounts (OD-9 client migration)
 
 - A community is named by its profile record,

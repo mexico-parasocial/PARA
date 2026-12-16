@@ -1,0 +1,67 @@
+{
+  "lexicon": 1,
+  "id": "com.para.feed.defs",
+  "defs": {
+    "collabView": {
+      "type": "object",
+      "description": "The co-authors of a post besides its author. Only collaborators who accepted, and whom neither the author nor the viewer blocks, are listed.",
+      "required": ["collaborators"],
+      "properties": {
+        "collaborators": {
+          "type": "array",
+          "maxLength": 5,
+          "items": {
+            "type": "ref",
+            "ref": "app.bsky.actor.defs#profileViewBasic"
+          }
+        },
+        "pendingCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Invitations not yet accepted. Returned only to the post's author."
+        },
+        "viewer": { "type": "ref", "ref": "#collabViewerState" }
+      }
+    },
+    "collabViewerState": {
+      "type": "object",
+      "description": "The viewer's own part in the collaboration, when they were invited.",
+      "required": ["state"],
+      "properties": {
+        "state": {
+          "type": "string",
+          "knownValues": ["invited", "accepted", "declined"]
+        },
+        "acceptance": {
+          "type": "string",
+          "format": "at-uri",
+          "description": "The viewer's com.para.feed.collabAcceptance, when accepted."
+        }
+      }
+    },
+    "collaboratorView": {
+      "type": "object",
+      "required": ["actor", "state", "invitedAt"],
+      "properties": {
+        "actor": {
+          "type": "ref",
+          "ref": "app.bsky.actor.defs#profileViewBasic"
+        },
+        "state": {
+          "type": "string",
+          "description": "'pending' is returned only to the post's author.",
+          "knownValues": ["accepted", "pending"]
+        },
+        "invitedAt": { "type": "string", "format": "datetime" }
+      }
+    },
+    "collabInviteView": {
+      "type": "object",
+      "required": ["post", "invitedAt"],
+      "properties": {
+        "post": { "type": "ref", "ref": "app.bsky.feed.defs#postView" },
+        "invitedAt": { "type": "string", "format": "datetime" }
+      }
+    }
+  }
+}

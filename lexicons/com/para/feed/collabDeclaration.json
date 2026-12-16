@@ -1,0 +1,22 @@
+{
+  "lexicon": 1,
+  "id": "com.para.feed.collabDeclaration",
+  "defs": {
+    "main": {
+      "type": "record",
+      "description": "Who may invite this account to co-author posts. Without this record, only accounts it follows may invite it. Changing it affects future invitations only.",
+      "key": "literal:self",
+      "record": {
+        "type": "object",
+        "required": ["allowInvites"],
+        "properties": {
+          "allowInvites": {
+            "type": "string",
+            "knownValues": ["all", "following", "none"]
+          },
+          "createdAt": { "type": "string", "format": "datetime" }
+        }
+      }
+    }
+  }
+}

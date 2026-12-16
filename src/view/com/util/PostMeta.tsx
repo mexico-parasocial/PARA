@@ -19,13 +19,17 @@ import {precacheProfile} from '#/state/queries/profile'
 import {atoms as a, platform, useTheme, web} from '#/alf'
 import {CivicInsignia} from '#/components/CivicInsignia'
 import {type InlineLinkProps, WebOnlyInlineLinkText} from '#/components/Link'
+import {
+  CollabByline,
+  hasCollaborators,
+} from '#/components/Post/Collab/CollabByline'
 import {PostFlairStrip} from '#/components/Post/PostFlairStrip'
 import {ProfileHoverCard} from '#/components/ProfileHoverCard'
 import {Text} from '#/components/Typography'
 import {useSimpleVerificationState} from '#/components/verification'
 import {VerificationCheck} from '#/components/verification/VerificationCheck'
 import {IS_ANDROID} from '#/env'
-import {type app} from '#/lexicons'
+import {type app, type com} from '#/lexicons'
 import {TimeElapsed} from './TimeElapsed'
 import {PreviewableUserAvatar} from './UserAvatar'
 
@@ -54,6 +58,10 @@ interface PostMetaOpts {
    * inside another link, where nested anchors are invalid on web.
    */
   linkDisabled?: boolean
+  /** The post's URI, needed to open the Colaboradores sheet. */
+  postUri?: string
+  /** Co-authors of a collab post; the byline then reads "ana and luis". */
+  collab?: com.para.feed.defs.CollabView
 }
 
 /** Takes the same props as `WebOnlyInlineLinkText`, but never renders a link. */
@@ -90,6 +98,9 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
   const {isActive: live} = useActorStatus(author)
   const postFlairs = opts.postFlairs || []
   const postFlairsBelow = opts.postFlairsBelow && postFlairs.length > 0
+  // A collab byline takes the handle's place, as the names say who wrote it.
+  const collab =
+    opts.postUri && hasCollaborators(opts.collab) ? opts.collab : undefined
 
   return (
     <View
@@ -128,8 +139,10 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
                 a.font_semi_bold,
                 t.atoms.text,
                 a.leading_tight,
-                a.flex_shrink_0,
-                {maxWidth: '70%'},
+                // With a collab byline there is no handle beside the name, so
+                // a percentage of this wrapper would only measure the name
+                // itself; let it shrink against the byline instead.
+                collab ? a.flex_shrink : [a.flex_shrink_0, {maxWidth: '70%'}],
                 web({direction: 'ltr', unicodeBidi: 'isolate'}),
               ]}>
               {forceLTR(
@@ -154,22 +167,24 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
                 />
               </View>
             )}
-            <LinkText
-              emoji
-              numberOfLines={1}
-              to={profileLink}
-              label={_(msg`View profile`)}
-              disableMismatchWarning
-              disableUnderline
-              onPress={onBeforePressAuthor}
-              style={[
-                a.text_md,
-                t.atoms.text_contrast_medium,
-                a.leading_tight,
-                {flexShrink: 10},
-              ]}>
-              {NON_BREAKING_SPACE + sanitizeHandle(handle, '@')}
-            </LinkText>
+            {!collab && (
+              <LinkText
+                emoji
+                numberOfLines={1}
+                to={profileLink}
+                label={_(msg`View profile`)}
+                disableMismatchWarning
+                disableUnderline
+                onPress={onBeforePressAuthor}
+                style={[
+                  a.text_md,
+                  t.atoms.text_contrast_medium,
+                  a.leading_tight,
+                  {flexShrink: 10},
+                ]}>
+                {NON_BREAKING_SPACE + sanitizeHandle(handle, '@')}
+              </LinkText>
+            )}
             {/* Civic insignia (party shield) */}
             {opts.partyShield && (
               <View style={[a.ml_xs, a.self_center]}>
@@ -204,6 +219,14 @@ let PostMeta = (opts: PostMetaOpts): React.ReactNode => {
             )}
           </View>
         </ProfileHoverCard>
+
+        {collab && opts.postUri && (
+          <CollabByline
+            postUri={opts.postUri}
+            author={author}
+            collab={collab}
+          />
+        )}
 
         <TimeElapsed timestamp={opts.timestamp}>
           {({timeElapsed}) => (
