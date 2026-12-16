@@ -3,6 +3,7 @@ import {useLingui} from '@lingui/react/macro'
 
 import {type AtmosphereArticleCardData} from '#/screens/Atmosphere/data/exploreData'
 import {atoms as a} from '#/alf'
+import {type RecommendationFeedback} from '../feedback'
 import {ArticleCard} from './ArticleCard'
 import {ExploreGallery} from './ExploreGallery'
 import {ExploreSectionHeader} from './ExploreSectionHeader'
@@ -11,8 +12,12 @@ const CARD_WIDTH = 250
 
 export function FeaturedArticles({
   articles,
+  getFeedback,
 }: {
   articles: AtmosphereArticleCardData[]
+  getFeedback?: (
+    article: AtmosphereArticleCardData,
+  ) => RecommendationFeedback | undefined
 }) {
   const {t: l} = useLingui()
 
@@ -30,6 +35,7 @@ export function FeaturedArticles({
             article={item}
             width={CARD_WIDTH}
             galleryFocus={galleryFocus}
+            sendFeedback={getFeedback?.(item)}
           />
         )}
       />

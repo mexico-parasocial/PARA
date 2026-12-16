@@ -90,7 +90,7 @@ module.exports = function (_config) {
       version: VERSION,
       name: 'PARA',
       slug: 'para',
-      scheme: 'para',
+      scheme: ['para', 'social.para'],
       owner: 'mike77790',
       runtimeVersion: {
         policy: 'appVersion',
@@ -113,7 +113,10 @@ module.exports = function (_config) {
             : './assets/app-icons/ios_icon_default.icon',
         infoPlist: {
           UIViewControllerBasedStatusBarAppearance: true,
-          LSApplicationQueriesSchemes: getNativeQueries().iosSchemes,
+          LSApplicationQueriesSchemes: [
+            ...getNativeQueries().iosSchemes,
+            'instagram-stories',
+          ],
           UISupportedInterfaceOrientations: ['UIInterfaceOrientationPortrait'],
           'UISupportedInterfaceOrientations~ipad': [
             'UIInterfaceOrientationPortrait',
@@ -312,6 +315,7 @@ module.exports = function (_config) {
           {microphonePermission: false, recordAudioAndroid: false},
         ],
         ['expo-image-picker', {microphonePermission: false}],
+        ['expo-media-library', {preventAutomaticLimitedAccessAlert: true}],
         ['expo-localization', {supportsRTL: false}],
         'expo-web-browser',
         'expo-background-task',

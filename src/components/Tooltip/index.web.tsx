@@ -38,17 +38,19 @@ export function Outer({
   position = 'bottom',
   color = 'default',
   visible,
+  modal = false,
   onVisibleChange,
 }: {
   children: React.ReactNode
   position?: 'top' | 'bottom'
   color?: TooltipColor
   visible: boolean
+  modal?: boolean
   onVisibleChange: (visible: boolean) => void
 }) {
   const ctx = useMemo(() => ({position, color}), [position, color])
   return (
-    <Popover.Root open={visible} onOpenChange={onVisibleChange}>
+    <Popover.Root open={visible} onOpenChange={onVisibleChange} modal={modal}>
       <TooltipContext.Provider value={ctx}>{children}</TooltipContext.Provider>
     </Popover.Root>
   )

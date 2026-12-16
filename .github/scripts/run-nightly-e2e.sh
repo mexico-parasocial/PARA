@@ -2,12 +2,34 @@
 
 set -Eeuo pipefail
 
-platform="${1:?usage: run-nightly-e2e.sh <ios|android> <device-id>}"
-device_id="${2:?usage: run-nightly-e2e.sh <ios|android> <device-id>}"
+usage="usage: run-nightly-e2e.sh <ios|android> <device-id> [flow-file]"
+platform="${1:?$usage}"
+device_id="${2:?$usage}"
+flow_path="${3:-__e2e__}"
 
 if [[ "$platform" != "ios" && "$platform" != "android" ]]; then
   echo "Unsupported platform: $platform" >&2
   exit 2
+fi
+
+if [[ ! -e "$flow_path" ]]; then
+  echo "Maestro flow path not found: $flow_path" >&2
+  exit 2
+fi
+
+if ! command -v maestro >/dev/null; then
+  echo "Maestro must be installed and on PATH." >&2
+  exit 1
+fi
+
+app_id="com.para.app"
+if [[ "$platform" == "ios" ]]; then
+  xcrun simctl get_app_container "$device_id" "$app_id" app >/dev/null
+else
+  if ! adb -s "$device_id" shell pm path "$app_id" | grep '^package:' >/dev/null; then
+    echo "PARA ($app_id) is not installed on Android device $device_id." >&2
+    exit 1
+  fi
 fi
 
 artifact_dir="${GITHUB_WORKSPACE:-$PWD}/artifacts/$platform"
@@ -90,9 +112,9 @@ fi
 
 phase "Starting PostgreSQL, Redis, and mock server"
 if [[ "$platform" == "ios" ]]; then
-  brew install postgresql@14 2>&1 | tee "$artifact_dir/native-dependencies.log"
+  brew install postgresql@15 2>&1 | tee "$artifact_dir/native-dependencies.log"
 
-  postgres_bin="$(brew --prefix postgresql@14)/bin"
+  postgres_bin="$(brew --prefix postgresql@15)/bin"
   redis_version="7.4.7"
   redis_archive="${RUNNER_TEMP:-/tmp}/redis-${redis_version}.tar.gz"
   redis_source="${RUNNER_TEMP:-/tmp}/redis-${redis_version}"
@@ -143,11 +165,18 @@ EXPO_PUBLIC_ENV=e2e \
 printf '%s\n' "$!" >"$artifact_dir/metro.pid"
 wait_for_port 8081 "Metro"
 
-# Pre-warm Metro bundle so the first Maestro flow doesn't hit a cold-start delay
+# Use the same bundle variant requested by the development client.
 phase "Pre-warming Metro bundle"
-bundle_platform="$platform"
-curl -s -o /dev/null "http://localhost:8081/index.bundle?platform=${bundle_platform}&dev=true&minify=false"
-echo "Metro bundle pre-warmed for $bundle_platform"
+bundle_url="$(
+  curl -fsS -H "expo-platform: $platform" -H "accept: application/expo+json" \
+    http://localhost:8081/ \
+    | node -e 'const manifest = JSON.parse(require("node:fs").readFileSync(0, "utf8")); process.stdout.write(manifest.launchAsset?.url ?? "")'
+)" || bundle_url=""
+if [[ -z "$bundle_url" ]]; then
+  echo "Metro manifest did not provide a bundle URL" >&2
+  bundle_url="http://localhost:8081/index.bundle?platform=${platform}&dev=true&minify=false"
+fi
+curl -fsS -o /dev/null -w 'Metro bundle pre-warmed in %{time_total}s (HTTP %{http_code})\n' "$bundle_url"
 
 if [[ "$platform" == "android" ]]; then
   phase "Configuring Android localhost routing"
@@ -165,7 +194,7 @@ maestro test \
   --debug-output "$maestro_dir" \
   --test-output-dir "$maestro_dir" \
   --flatten-debug-output \
-  __e2e__ \
+  "$flow_path" \
   2>&1 | tee "$artifact_dir/maestro-cli.log"
 maestro_status=${PIPESTATUS[0]}
 set -e

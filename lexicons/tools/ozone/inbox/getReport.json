@@ -105,6 +105,16 @@
         "reasonType": {
           "type": "string",
           "description": "The exact fully-qualified reason NSID submitted with and stored on the report."
+        },
+        "accountStatus": {
+          "type": "ref",
+          "ref": "#accountStatus",
+          "description": "Current status of the reported account or record owner."
+        },
+        "subjectStatus": {
+          "type": "ref",
+          "ref": "#recordStatus",
+          "description": "Current status of the reported record, when known."
         }
       }
     },
@@ -138,6 +148,46 @@
         "actionTaken": {
           "type": "string",
           "description": "Public action associated with this report's resolution. See the public action vocabulary table."
+        }
+      }
+    },
+    "accountStatus": {
+      "type": "object",
+      "required": [
+        "enforcement"
+      ],
+      "properties": {
+        "hosting": {
+          "type": "string",
+          "knownValues": [
+            "active",
+            "deleted",
+            "deactivated",
+            "suspended",
+            "takendown"
+          ]
+        },
+        "enforcement": {
+          "type": "string",
+          "knownValues": [
+            "none",
+            "suspended",
+            "takendown"
+          ]
+        }
+      }
+    },
+    "recordStatus": {
+      "type": "object",
+      "required": [
+        "takendown"
+      ],
+      "properties": {
+        "deleted": {
+          "type": "boolean"
+        },
+        "takendown": {
+          "type": "boolean"
         }
       }
     }

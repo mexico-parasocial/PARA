@@ -1,5 +1,11 @@
 import {useEffect, useRef} from 'react'
-import {Animated, type StyleProp, View, type ViewStyle} from 'react-native'
+import {
+  Animated,
+  Pressable,
+  type StyleProp,
+  View,
+  type ViewStyle,
+} from 'react-native'
 import {useLingui} from '@lingui/react/macro'
 
 import {useA11y} from '#/state/a11y'
@@ -12,8 +18,7 @@ const ACTIVE_WIDTH = 30
 const ANIMATION_DURATION = 200
 
 /**
- * Passive gallery position indicator. Place in `Root`'s footer (including
- * inside a layout wrapper). Exposes a single position label to screen readers.
+ * Gallery position indicator with web navigation. Place in `Root`'s footer.
  */
 export function PageDots({
   style,
@@ -23,7 +28,7 @@ export function PageDots({
   testID?: string
 }) {
   const {t: l} = useLingui()
-  const {label, itemKeys, activeIndex} = useGalleryContext()
+  const {label, itemKeys, activeIndex, onSelectPage} = useGalleryContext()
   const count = itemKeys.length
   if (count <= 1) return null
   const position = activeIndex + 1
@@ -31,8 +36,8 @@ export function PageDots({
   return (
     <View
       testID={testID}
-      accessible
-      accessibilityRole={IS_WEB ? 'image' : 'text'}
+      accessible={!onSelectPage}
+      accessibilityRole={onSelectPage ? 'group' : 'text'}
       accessibilityLabel={l({
         message: `${label}, item ${position} of ${count}`,
         comment:
@@ -40,13 +45,27 @@ export function PageDots({
       })}
       accessibilityHint=""
       style={[a.flex_row, a.align_center, a.justify_center, a.pt_sm, style]}>
-      {itemKeys.map((key, index) => (
-        <PageDot
-          key={key}
-          active={index === activeIndex}
-          testID={`${testID}-${index}`}
-        />
-      ))}
+      {itemKeys.map((key, index) =>
+        onSelectPage ? (
+          <Pressable
+            key={key}
+            accessibilityRole="button"
+            accessibilityLabel={l`Show item ${index + 1} of ${count}`}
+            accessibilityState={{selected: index === activeIndex}}
+            onPress={() => onSelectPage(index)}>
+            <PageDot
+              active={index === activeIndex}
+              testID={`${testID}-${index}`}
+            />
+          </Pressable>
+        ) : (
+          <PageDot
+            key={key}
+            active={index === activeIndex}
+            testID={`${testID}-${index}`}
+          />
+        ),
+      )}
     </View>
   )
 }

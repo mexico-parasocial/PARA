@@ -11,7 +11,6 @@ import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
 import {AppCard} from './components/AppCard'
-import {AtmosphereNux} from './components/AtmosphereNux'
 import {getAtmosphereApps} from './data/exploreData'
 import {useAtmosphereAppsQuery} from './data/useAtmosphereAppsQuery'
 import {useAtmosphereExploreQuery} from './data/useAtmosphereExploreQuery'
@@ -19,7 +18,7 @@ import {useAtmosphereExploreQuery} from './data/useAtmosphereExploreQuery'
 export function AtmosphereAppsTab({active}: {active: boolean}) {
   const {t: l} = useLingui()
   const t = useTheme()
-  const featured = useAtmosphereExploreQuery()
+  const featured = useAtmosphereExploreQuery(active)
   const catalog = useAtmosphereAppsQuery(active)
   const [selectedCategory, setSelectedCategory] = useState('all')
   const [isRefreshing, setIsRefreshing] = useState(false)
@@ -79,7 +78,6 @@ export function AtmosphereAppsTab({active}: {active: boolean}) {
         />
       }
       contentContainerStyle={[a.p_lg, a.gap_md]}>
-      <AtmosphereNux active={active} />
       {catalog.isPending ? <Loader size="lg" /> : null}
       {catalog.isError ? (
         <Button

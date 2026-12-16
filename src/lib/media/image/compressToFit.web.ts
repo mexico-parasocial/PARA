@@ -2,7 +2,6 @@ import {compressWithManipulator} from '#/lib/media/image/compressWithManipulator
 import {QualitySearch} from '#/lib/media/image/qualitySearch'
 import {type PickerImage} from '#/lib/media/picker.shared'
 import {type ImageMeta} from '#/state/gallery'
-import {Features, features} from '#/analytics/features'
 
 /** Same as expo-bluesky-image-compressor on native. */
 const MAX_DIMENSION_ATTEMPTS = 4
@@ -18,10 +17,7 @@ export async function compressToFit(
   source: ImageMeta,
   {maxDimension, maxSize}: {maxDimension: number; maxSize: number},
 ): Promise<PickerImage> {
-  if (
-    typeof createImageBitmap !== 'function' ||
-    !features.isOn(Features.ImageUploadsWebCompressionEnable)
-  ) {
+  if (typeof createImageBitmap !== 'function') {
     return compressWithManipulator(source, {maxDimension, maxSize})
   }
 

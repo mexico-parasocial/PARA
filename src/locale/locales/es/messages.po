@@ -2296,8 +2296,8 @@ msgstr "Añadir"
 
 #. placeholder {0}: 8 - items.length
 #: src/screens/StarterPack/Wizard/index.tsx:610
-msgid "Add {0} more to continue"
-msgstr "Agregar {0} más para continuar"
+msgid "{0, plural, one {Add # more to continue} other {Add # more to continue}}"
+msgstr "{0, plural, other {Agregar # más para continuar}}"
 
 #: src/components/StarterPack/Wizard/WizardListCard.tsx:64
 msgid "Add {displayName} to starter pack"
@@ -28240,3 +28240,59 @@ msgstr "¿De qué partido?"
 #: src/screens/Onboarding/StepCompassPreview/index.tsx
 msgid "Selects this party as yours"
 msgstr "Selecciona este partido como el tuyo"
+
+#: src/screens/ModerationInbox/Report.tsx
+msgid "Account deleted"
+msgstr "Cuenta eliminada"
+
+#: src/screens/ModerationInbox/Report.tsx
+msgid "Account deactivated"
+msgstr "Cuenta desactivada"
+
+#: src/screens/ModerationInbox/Report.tsx
+msgid "Account suspended by its host"
+msgstr "El proveedor suspendió la cuenta"
+
+#: src/screens/ModerationInbox/Report.tsx
+msgid "Account taken down by its host"
+msgstr "El proveedor retiró la cuenta"
+
+#: src/screens/ModerationInbox/Report.tsx
+msgid "Account suspended by moderation"
+msgstr "Moderación suspendió la cuenta"
+
+#: src/screens/ModerationInbox/Report.tsx
+msgid "Account taken down by moderation"
+msgstr "Moderación retiró la cuenta"
+
+#: src/screens/ModerationInbox/Report.tsx
+msgid "Content deleted"
+msgstr "Contenido eliminado"
+
+#: src/screens/ModerationInbox/Report.tsx
+msgid "Content taken down by moderation"
+msgstr "Moderación retiró el contenido"
+
+#: src/screens/ModerationInbox/Report.tsx
+msgid "Content and account status"
+msgstr "Estado del contenido y de la cuenta"
+
+#: src/screens/SavedFeeds.tsx
+msgid "Invalid saved feed"
+msgstr "Feed guardado no válido"
+
+#: src/screens/SavedFeeds.tsx
+msgid "Remove this feed to save your changes."
+msgstr "Quita este feed para guardar los cambios."
+
+#: src/view/com/composer/Composer.tsx
+msgid "This post’s author has disabled quote posts."
+msgstr "La persona que publicó este post desactivó las citas."
+
+#: src/view/com/composer/Composer.tsx
+msgid "Couldn’t load the post to quote"
+msgstr "No se pudo cargar el post para citarlo"
+
+#: src/components/Gallery/PageDots.tsx
+msgid "Show item {0} of {count}"
+msgstr "Mostrar el elemento {0} de {count}"

@@ -22,6 +22,44 @@ jest.mock(
   () => require('react-native-safe-area-context/jest/mock').default,
 )
 
+jest.mock('expo-file-system', () => {
+  class Directory {
+    constructor(...parts) {
+      this.uri = parts.map(part => part.uri ?? part).join('/')
+    }
+
+    exists = true
+    create = jest.fn()
+    delete = jest.fn()
+    list = jest.fn(() => [])
+  }
+
+  class File {
+    constructor(...parts) {
+      this.uri = parts.map(part => part.uri ?? part).join('/')
+    }
+
+    exists = true
+    size = 100
+    type = 'image/jpeg'
+    copy = jest.fn().mockResolvedValue(undefined)
+    move = jest.fn().mockResolvedValue(undefined)
+    delete = jest.fn()
+    static downloadFileAsync = jest.fn()
+  }
+
+  return {
+    Directory,
+    File,
+    Paths: {
+      cache: new Directory('file:///cache'),
+      document: new Directory('file:///documents'),
+      info: jest.fn(() => ({exists: true, isDirectory: false})),
+    },
+    EncodingType: {Base64: 'base64'},
+  }
+})
+
 jest.mock('expo-file-system/legacy', () => ({
   getInfoAsync: jest.fn().mockResolvedValue({exists: true, size: 100}),
   deleteAsync: jest.fn(),
@@ -48,6 +86,8 @@ jest.mock('expo-camera', () => ({
 jest.mock('expo-media-library', () => ({
   __esModule: true, // this property makes it work
   default: jest.fn(),
+  Asset: {create: jest.fn().mockResolvedValue(undefined)},
+  Album: {get: jest.fn().mockResolvedValue(null), create: jest.fn()},
   usePermissions: jest.fn(() => [true]),
   requestPermissionsAsync: jest.fn().mockResolvedValue({granted: true}),
   saveToLibraryAsync: jest.fn().mockResolvedValue(undefined),
@@ -89,6 +129,11 @@ jest.mock('expo-application', () => ({
 }))
 
 jest.mock('expo-modules-core', () => ({
+  PermissionStatus: {
+    DENIED: 'denied',
+    GRANTED: 'granted',
+    UNDETERMINED: 'undetermined',
+  },
   requireOptionalNativeModule: jest.fn(() => null),
   requireNativeModule: jest.fn().mockImplementation(
     /** @param {string} moduleName */
@@ -117,6 +162,7 @@ jest.mock('expo-modules-core', () => ({
 }))
 
 jest.mock('expo-localization', () => ({
+  getCalendars: () => [],
   getLocales: () => [],
 }))
 

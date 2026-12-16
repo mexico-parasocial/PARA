@@ -27,36 +27,128 @@ index 56ec98a3be31a328d320dfde3237cb4a058af1f6..015bebfbf0bea5a6eefc4357984e1697
  
          if scrollDelegate.originalDelegate == nil {
 diff --git a/ios/PagerViewProvider.swift b/ios/PagerViewProvider.swift
-index 87def2acf1bfb83fa79ff34a1537cac6afee3752..1e97045531befc80114f7c6f5959a99cbcd05ebd 100644
 --- a/ios/PagerViewProvider.swift
 +++ b/ios/PagerViewProvider.swift
-@@ -74,6 +74,8 @@ final class PagerViewProvider: UIView, RNCPagerViewProviding {
+@@ -15,6 +15,7 @@
+ final class PagerViewProvider: UIView, RNCPagerViewProviding {
+   private weak var delegate: PagerViewProviderDelegate?
+   private var hostingController: UIHostingController<PagerView>?
++  private var parentSyncScheduled = false
+   private var props = PagerViewProps()
+
+   var scrollEnabled: Bool = true {
+@@ -74,26 +75,28 @@
      super.didMoveToWindow()
      if window != nil {
        setupView()
 +    } else {
-+      detachFromParentViewController()
++      updateParentViewController(to: nil)
      }
    }
- 
-@@ -240,6 +242,20 @@ final class PagerViewProvider: UIView, RNCPagerViewProviding {
-     hostingController.didMove(toParent: parentViewController)
+
+   override func willMove(toWindow newWindow: UIWindow?) {
+     super.willMove(toWindow: newWindow)
+     if newWindow != nil {
+-      syncParentViewController()
++      updateParentViewController(to: reactViewController())
+     }
    }
- 
-+  /// Off-window, the hosting controller must not stay a child of the view
-+  /// controller it was attached to. Otherwise an unmounted (or recycled) pager
-+  /// leaves it behind, often on the root view controller, which changes what
-+  /// UIKit and libraries that inspect `children` see (for example the status
-+  /// bar delegation in react-native-screens). It is re-attached by
-+  /// `willMove(toWindow:)` / `setupView()` when the pager is back in a window.
-+  private func detachFromParentViewController() {
-+    guard let hostingController, hostingController.parent != nil else {
+
+   override func willMove(toSuperview newSuperview: UIView?) {
+     if let parentViewController = newSuperview?.reactViewController() {
+-      syncParentViewController(to: parentViewController)
++      updateParentViewController(to: parentViewController)
+     }
+     super.willMove(toSuperview: newSuperview)
+   }
+
+   override func didMoveToSuperview() {
+     super.didMoveToSuperview()
+-    syncParentViewController()
++    updateParentViewController(to: reactViewController())
+   }
+
+   override func layoutSubviews() {
+@@ -208,11 +211,11 @@
+
+   private func setupView() {
+     if self.hostingController != nil {
+-      syncParentViewController()
+-      return
+-    }
+-
+-    guard let parentViewController = reactViewController() else {
++      updateParentViewController(to: reactViewController())
 +      return
 +    }
-+    hostingController.willMove(toParent: nil)
-+    hostingController.removeFromParent()
++
++    guard reactViewController() != nil else {
+       return
+     }
+
+@@ -230,29 +233,47 @@
+     )
+     self.hostingController = hostingController
+
+-    parentViewController.addChild(hostingController)
+     hostingController.view.backgroundColor = .clear
+     addSubview(hostingController.view)
+
+     hostingController.view.translatesAutoresizingMaskIntoConstraints = false
+     hostingController.view.pinEdges(to: self)
+
+-    hostingController.didMove(toParent: parentViewController)
+-  }
+-
+-  /// SwiftUI can recreate the page controller around this React view while
+-  /// preserving the view itself. Keep the hosting controller attached to the
+-  /// current page controller so UIKit's view-controller hierarchy stays valid.
+-  private func syncParentViewController(to parentViewController: UIViewController? = nil) {
+-    guard let hostingController,
+-          let parentViewController = parentViewController ?? reactViewController(),
+-          hostingController.parent !== parentViewController else {
+-      return
+-    }
+-
+-    hostingController.willMove(toParent: nil)
+-    hostingController.removeFromParent()
+-    parentViewController.addChild(hostingController)
+-    hostingController.didMove(toParent: parentViewController)
++    updateParentViewController(to: reactViewController())
 +  }
 +
-   /// SwiftUI can recreate the page controller around this React view while
-   /// preserving the view itself. Keep the hosting controller attached to the
-   /// current page controller so UIKit's view-controller hierarchy stays valid.
++  private func updateParentViewController(to parent: UIViewController?) {
++    guard let hostingController, hostingController.parent !== parent else { return }
++
++    // Nested SwiftUI pagers must transfer an existing controller immediately.
++    if hostingController.parent != nil, parent != nil {
++      Self.syncParent(hostingController, to: parent)
++      return
++    }
++
++    // UIKit can enumerate controller children during a status-bar change.
++    // Delay first attachment and final detachment until that traversal ends.
++    guard !parentSyncScheduled else { return }
++    parentSyncScheduled = true
++    DispatchQueue.main.async { [weak self] in
++      self?.parentSyncScheduled = false
++      let parent = self?.window != nil ? self?.reactViewController() : nil
++      Self.syncParent(hostingController, to: parent)
++    }
++  }
++
++  private static func syncParent(
++    _ hostingController: UIHostingController<PagerView>,
++    to parent: UIViewController?
++  ) {
++    guard hostingController.parent !== parent else { return }
++    if hostingController.parent != nil {
++      hostingController.willMove(toParent: nil)
++      hostingController.removeFromParent()
++    }
++    if let parent {
++      parent.addChild(hostingController)
++      hostingController.didMove(toParent: parent)
++    }
+   }
+ }

@@ -12,12 +12,14 @@ import {PreviewContent} from './PreviewContent'
 export function StatusSubjectPreview({
   report,
   uri,
+  allowRecordSnapshot = false,
 }: {
   report: Pick<
     tools.ozone.inbox.getReport.$OutputBody['report'],
     'subject' | 'record'
   >
   uri: AtUri
+  allowRecordSnapshot?: boolean
 }) {
   const {i18n, t: l} = useLingui()
   const {
@@ -37,10 +39,15 @@ export function StatusSubjectPreview({
     profile && matches && opts
       ? moderateStatus(profile, opts)
       : creatorModeration
-  const available = !!matches && !!moderation
   const record = bsky.matches(app.bsky.actor.status, report.record)
     ? report.record
     : undefined
+  const available =
+    (!!matches && !!moderation) ||
+    (allowRecordSnapshot &&
+      !!record &&
+      !!creatorModeration &&
+      !moderation?.ui('contentList').filter)
   const metadataText = [l`Status by ${name}`]
   if (record) {
     const createdAt = i18n.date(new Date(record.createdAt), {
@@ -51,7 +58,11 @@ export function StatusSubjectPreview({
   let title = l`Account status`
   if (available && record?.status === app.bsky.actor.status.live.value) {
     title = l`Live status`
-    if (record.embed && bsky.matches(app.bsky.embed.external, record.embed)) {
+    if (
+      !status?.isDisabled &&
+      record.embed &&
+      bsky.matches(app.bsky.embed.external, record.embed)
+    ) {
       try {
         const url = new URL(record.embed.external.uri)
         if (url.protocol === 'https:' || url.protocol === 'http:') {

@@ -59,6 +59,15 @@ describe('App Clip device family', () => {
     IOSConfig.DeviceFamily.setDeviceFamily(config, {project})
     withXcodeTarget(config, {targetName: 'BlueskyClip'})
 
+    expect(project.addBuildPhase).toHaveBeenCalledWith(
+      expect.arrayContaining(['BlueskyClip/SceneDelegate.swift']),
+      'PBXSourcesBuildPhase',
+      'Sources',
+      'APP_CLIP_TARGET',
+      'application',
+      '"AppClips"',
+    )
+
     for (const buildType of ['DEBUG', 'RELEASE']) {
       const parent = configurations[`APP_${buildType}`].buildSettings
       const clip = configurations[`CLIP_${buildType}`].buildSettings

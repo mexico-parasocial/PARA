@@ -27,6 +27,7 @@ import {
   type ConvoWithDetails,
   parseConvoView,
 } from '#/components/dms/util'
+import {useGroupChatSearch} from '#/components/dms/useGroupChatSearch'
 import {useInteractionState} from '#/components/hooks/useInteractionState'
 import {MagnifyingGlass_Stroke2_Corner0_Rounded as Search} from '#/components/icons/MagnifyingGlass'
 import {TimesLarge_Stroke2_Corner0_Rounded as X} from '#/components/icons/TimesLarge'
@@ -107,6 +108,12 @@ export function SearchablePeopleList({
     isError,
     isFetching,
   } = useActorAutocompleteQuery(searchText, true, 12)
+  const {groups: matchedGroups, isLoading: isGroupSearchLoading} =
+    useGroupChatSearch(
+      searchText,
+      Boolean(showRecentConvos && onSelectChat),
+      isFetching,
+    )
   const {data: follows} = useProfileFollowsQuery(currentAccount?.did)
   const {data: convos} = useListConvosQuery({
     enabled: showRecentConvos,
@@ -142,6 +149,13 @@ export function SearchablePeopleList({
           })
         }
       }
+      _items.unshift(
+        ...matchedGroups.map(convo => ({
+          type: 'existingChat' as const,
+          key: convo.view.id,
+          convo,
+        })),
+      )
     } else {
       const placeholders: Item[] = Array(10)
         .fill(0)
@@ -232,6 +246,7 @@ export function SearchablePeopleList({
 
     return _items
   }, [
+    matchedGroups,
     l,
     searchText,
     results,
@@ -243,7 +258,13 @@ export function SearchablePeopleList({
     sortByMessageDeclaration,
   ])
 
-  if (searchText && !isFetching && !items.length && !isError) {
+  if (
+    searchText &&
+    !isFetching &&
+    !isGroupSearchLoading &&
+    !items.length &&
+    !isError
+  ) {
     items.push({type: 'empty', key: 'empty', message: l`No results`})
   }
 

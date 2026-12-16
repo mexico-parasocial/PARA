@@ -1,3 +1,4 @@
+import {type ReactNode} from 'react'
 import {type StyleProp, View, type ViewStyle} from 'react-native'
 import {Image} from 'expo-image'
 import {AtUri} from '@atproto/syntax'
@@ -302,6 +303,7 @@ export function PublicationCard({
   linkProps,
   onEmbedInteractionCallback,
   hideSubscribe,
+  footer,
 }: ssTypes.CommonProps &
   ssTypes.PreviewProps &
   ssTypes.PublicApiProps & {
@@ -316,6 +318,7 @@ export function PublicationCard({
      */
     linkProps?: Pick<LinkProps, 'ref' | 'tabIndex' | 'onFocus'>
     hideSubscribe?: boolean
+    footer?: ReactNode
   }) {
   const t = useTheme()
   const {t: l} = useLingui()
@@ -431,6 +434,8 @@ export function PublicationCard({
             </Text>
           </View>
         )}
+
+        {footer}
 
         {!gtPhone && (
           <View style={[a.pt_sm]}>

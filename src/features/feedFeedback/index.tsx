@@ -11,20 +11,17 @@ import {type AtUriString, type DidString} from '@atproto/syntax'
 import throttle from 'lodash.throttle'
 
 import {PROD_FEEDS, STAGING_FEEDS} from '#/lib/constants'
-import {
-  type FeedSourceFeedInfo,
-  type FeedSourceInfo,
-  isFeedSourceFeedInfo,
-} from '#/state/queries/feed'
+import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
+import {type FeedSourceInfo, isFeedSourceFeedInfo} from '#/state/queries/feed'
 import {
   type FeedDescriptor,
   type FeedPostSliceItem,
 } from '#/state/queries/post-feed'
+import {useAppviewClient} from '#/state/session'
 import {getItemsForFeedback} from '#/view/com/posts/PostFeed'
 import {useAnalytics} from '#/analytics'
 import {app, type com, type tools} from '#/lexicons'
 import * as bsky from '#/types/bsky'
-import {useAppviewClient} from '#/state/session'
 
 export const FEEDBACK_FEEDS = [...PROD_FEEDS, ...STAGING_FEEDS]
 
@@ -82,207 +79,167 @@ export function useFeedFeedback(
   hasSession: boolean,
   viewContext: FeedFeedbackViewContext = 'feed',
 ) {
-  const ax = useAnalytics()
-  const logger = ax.logger.useChild(ax.logger.Context.FeedFeedback)
-  const client = useAppviewClient()
-
   const feed =
-    !!feedSourceInfo && isFeedSourceFeedInfo(feedSourceInfo)
+    feedSourceInfo && isFeedSourceFeedInfo(feedSourceInfo)
       ? feedSourceInfo
       : undefined
-
-  const isDiscover = isDiscoverFeed(feed?.feedDescriptor)
-  const acceptsInteractions = Boolean(isDiscover || feed?.acceptsInteractions)
+  const feedDescriptor = feed?.feedDescriptor
   const proxyDid = feed?.view?.did
-  const enabled =
-    Boolean(feed) && Boolean(proxyDid) && acceptsInteractions && hasSession
-
-  const queue = useRef<Set<string>>(new Set())
-  const history = useRef<
-    // Use a WeakSet so that we don't need to clear it.
-    // This assumes that referential identity of slice items maps 1:1 to feed (re)fetches.
-    WeakSet<FeedPostSliceItem | app.bsky.feed.defs.Interaction>
-  >(new WeakSet())
-
-  const flushEvents = useCallback(
-    (stats: AggregatedStats | null, feedDescriptor: string) => {
-      if (stats === null) {
-        return
-      }
-
-      if (stats.clickthroughCount > 0) {
-        ax.metric('feed:clickthrough', {
-          count: stats.clickthroughCount,
-          feed: feedDescriptor,
+  const isDiscover = isDiscoverFeed(feedDescriptor)
+  const enabled = Boolean(
+    hasSession && proxyDid && (isDiscover || feed?.acceptsInteractions),
+  )
+  const sendInteraction = useFeedFeedbackCore({
+    feedUri: feed?.uri as AtUriString | undefined,
+    proxyDid,
+    enabled,
+    allowAllEvents: isDiscover,
+    viewContext,
+  })
+  // Each slice item belongs to the request that returned it.
+  const seen = useRef(new WeakSet<FeedPostSliceItem>())
+  const onItemSeen = useCallback(
+    (item: Parameters<typeof getItemsForFeedback>[0]) => {
+      if (!enabled) return
+      for (const {item: post, feedContext, reqId} of getItemsForFeedback(
+        item,
+      )) {
+        if (seen.current.has(post)) continue
+        seen.current.add(post)
+        sendInteraction({
+          item: post.uri as AtUriString,
+          event: 'app.bsky.feed.defs#interactionSeen',
+          feedContext,
+          reqId,
         })
+      }
+    },
+    [enabled, sendInteraction],
+  )
+  return useMemo(
+    () => ({
+      enabled,
+      onItemSeen,
+      sendInteraction,
+      feedDescriptor,
+      feedSourceInfo: feed,
+    }),
+    [enabled, onItemSeen, sendInteraction, feedDescriptor, feed],
+  )
+}
+
+export function useFeedFeedbackCore({
+  feedUri,
+  proxyDid,
+  enabled,
+  allowAllEvents,
+  viewContext = 'feed',
+}: {
+  feedUri?: AtUriString
+  proxyDid?: DidString
+  enabled: boolean
+  allowAllEvents: boolean
+  viewContext?: FeedFeedbackViewContext
+}) {
+  const ax = useAnalytics()
+  const client = useAppviewClient()
+  const feedDescriptor = feedUri ? `feedgen|${feedUri}` : undefined
+  const emitStats = useNonReactiveCallback(
+    (stats: AggregatedStats, feed: string) => {
+      if (stats.clickthroughCount) {
+        ax.metric('feed:clickthrough', {count: stats.clickthroughCount, feed})
         stats.clickthroughCount = 0
       }
-
-      if (stats.engagedCount > 0) {
-        ax.metric('feed:engaged', {
-          count: stats.engagedCount,
-          feed: feedDescriptor,
-        })
+      if (stats.engagedCount) {
+        ax.metric('feed:engaged', {count: stats.engagedCount, feed})
         stats.engagedCount = 0
       }
-
-      if (stats.seenCount > 0) {
-        ax.metric('feed:seen', {
-          count: stats.seenCount,
-          feed: feedDescriptor,
-        })
+      if (stats.seenCount) {
+        ax.metric('feed:seen', {count: stats.seenCount, feed})
         stats.seenCount = 0
       }
     },
-    [ax],
   )
 
-  const aggregatedStats = useRef<AggregatedStats | null>(null)
-  const throttledFlushAggregatedStats = useMemo(
-    () =>
-      throttle(
-        () =>
-          flushEvents(
-            aggregatedStats.current,
-            feed?.feedDescriptor ?? 'unknown',
-          ),
-        45e3,
-        {
-          leading: true, // The outer call is already throttled somewhat.
-          trailing: true,
-        },
-      ),
-    [feed?.feedDescriptor, flushEvents],
-  )
+  const sender = useMemo(() => {
+    const queue = new Set<string>()
+    const history = new WeakSet<app.bsky.feed.defs.Interaction>()
+    const stats = createAggregatedStats()
+    const sendStats = throttle(() => {
+      if (feedDescriptor) emitStats(stats, feedDescriptor)
+    }, 45e3)
+    const sendBatch = throttle(
+      () => {
+        if (!enabled || !feedUri || !proxyDid || queue.size === 0) return
 
-  const sendToFeedNoDelay = useCallback(() => {
-    const interactions = Array.from(queue.current, value => ({
-      ...toInteraction(value),
-      viewContext,
-    }))
-    queue.current.clear()
+        const interactions = Array.from(queue, value => ({
+          ...toInteraction(value),
+          viewContext,
+        }))
+        queue.clear()
 
-    const interactionsToSend = interactions.filter(
-      interaction =>
-        interaction.event &&
-        isInteractionAllowed(enabled, feed, interaction.event),
+        // Override the AppView service while preserving the account's own PDS.
+        client
+          .call(
+            app.bsky.feed.sendInteractions,
+            {interactions, feed: feedUri},
+            {service: `${proxyDid}#bsky_fg`},
+          )
+          .catch(() => {}) // Feedback is best effort.
+
+        sendOrAggregateInteractionsForStats(stats, interactions)
+        sendStats()
+      },
+      10e3,
+      {leading: false, trailing: true},
     )
 
-    if (interactionsToSend.length === 0) {
-      return
+    function sendInteraction(interaction: app.bsky.feed.defs.Interaction) {
+      const {event} = interaction
+      if (
+        !enabled ||
+        !feedUri ||
+        !proxyDid ||
+        !event ||
+        (!allowAllEvents && !THIRD_PARTY_ALLOWED_INTERACTIONS.has(event)) ||
+        history.has(interaction)
+      ) {
+        return
+      }
+      history.add(interaction)
+      const entry = toString(interaction)
+      if (event === PRIVATE_FEEDBACK_EVENT) queue.delete(entry)
+      queue.add(entry)
+      sendBatch()
     }
 
-    /*
-     * Send to the feed. Interactions go to the feed generator rather than the
-     * appview, which the agent did by setting `atproto-proxy` by hand; the
-     * client's per-call `service` option writes that same header.
-     */
-    client
-      .call(
-        app.bsky.feed.sendInteractions,
-        {
-          interactions: interactionsToSend,
-          feed: feed?.uri as AtUriString | undefined,
-        },
-        {service: `${proxyDid as DidString}#bsky_fg`},
-      )
-      .catch(() => {}) // ignore upstream errors
-
-    // Send to Statsig
-    if (aggregatedStats.current === null) {
-      aggregatedStats.current = createAggregatedStats()
-    }
-    sendOrAggregateInteractionsForStats(
-      aggregatedStats.current,
-      interactionsToSend,
-    )
-    throttledFlushAggregatedStats()
-    logger.debug('flushed')
+    return {sendInteraction, sendBatch, sendStats}
   }, [
     client,
-    throttledFlushAggregatedStats,
-    proxyDid,
     enabled,
-    feed,
+    feedUri,
+    proxyDid,
+    feedDescriptor,
+    allowAllEvents,
     viewContext,
+    emitStats,
   ])
 
-  const sendToFeed = useMemo(
-    () =>
-      throttle(sendToFeedNoDelay, 10e3, {
-        leading: false,
-        trailing: true,
-      }),
-    [sendToFeedNoDelay],
-  )
-
   useEffect(() => {
-    if (!enabled) {
-      return
-    }
+    if (!enabled) return
     const sub = AppState.addEventListener('change', (state: AppStateStatus) => {
-      if (state === 'background') {
-        sendToFeed.flush()
-      }
+      if (state === 'background') sender.sendBatch.flush()
     })
-    return () => sub.remove()
-  }, [enabled, sendToFeed])
-
-  const onItemSeen = useCallback(
-    (feedItem: Parameters<typeof getItemsForFeedback>[0]) => {
-      if (!enabled) {
-        return
-      }
-      const items = getItemsForFeedback(feedItem)
-      for (const {item: postItem, feedContext, reqId} of items) {
-        if (!history.current.has(postItem)) {
-          history.current.add(postItem)
-          queue.current.add(
-            toString({
-              item: postItem.uri as AtUriString,
-              event: 'app.bsky.feed.defs#interactionSeen',
-              feedContext,
-              reqId,
-            }),
-          )
-          sendToFeed()
-        }
-      }
-    },
-    [enabled, sendToFeed],
-  )
-
-  const sendInteraction = useCallback(
-    (interaction: app.bsky.feed.defs.Interaction) => {
-      if (!isInteractionAllowed(enabled, feed, interaction.event)) {
-        return
-      }
-      logger.debug('sendInteraction', {event: interaction.event})
-      if (!history.current.has(interaction)) {
-        history.current.add(interaction)
-        const entry = toString(interaction)
-        if (interaction.event === PRIVATE_FEEDBACK_EVENT) {
-          queue.current.delete(entry)
-        }
-        queue.current.add(entry)
-        sendToFeed()
-      }
-    },
-    [enabled, feed, sendToFeed],
-  )
-
-  return useMemo(() => {
-    return {
-      enabled,
-      // pass this method to the <List> onItemSeen
-      onItemSeen,
-      // call on various events
-      // queues the event to be sent with the throttled sendToFeed call
-      sendInteraction,
-      feedDescriptor: feed?.feedDescriptor,
-      feedSourceInfo: typeof feed === 'object' ? feed : undefined,
+    return () => {
+      sub.remove()
+      sender.sendBatch.flush()
+      sender.sendBatch.cancel()
+      sender.sendStats.flush()
+      sender.sendStats.cancel()
     }
-  }, [enabled, onItemSeen, sendInteraction, feed])
+  }, [enabled, sender])
+
+  return sender.sendInteraction
 }
 
 export const FeedFeedbackProvider = stateContext.Provider
@@ -298,18 +255,6 @@ export function useFeedFeedbackContext() {
 // -prf
 export function isDiscoverFeed(feed?: FeedDescriptor) {
   return !!feed && FEEDBACK_FEEDS.includes(feed)
-}
-
-function isInteractionAllowed(
-  enabled: boolean,
-  feed: FeedSourceFeedInfo | undefined,
-  interaction: app.bsky.feed.defs.Interaction['event'],
-) {
-  if (!enabled || !feed) {
-    return false
-  }
-  const isDiscover = isDiscoverFeed(feed.feedDescriptor)
-  return isDiscover || THIRD_PARTY_ALLOWED_INTERACTIONS.has(interaction)
 }
 
 function toString(interaction: app.bsky.feed.defs.Interaction): string {

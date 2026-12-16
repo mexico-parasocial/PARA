@@ -388,12 +388,29 @@ export function Root({
     userScrollingRef.current = false
   }
 
+  const onSelectPage = (index: number) => {
+    if (index < 0 || index >= itemCount) return
+    const widths = itemWidthsRef.current
+    const offset = Math.min(
+      getOffsetForIndex(widths, index),
+      getMaxOffset(widths, itemCount, viewportWidth),
+    )
+    scrollTo({offset})
+    setPageIndex(index)
+    setCurrentIndex(index)
+  }
+
   const activeFocusIndex = Math.min(focusIndex, Math.max(0, itemCount - 1))
   const rovingEnabled = IS_WEB && !screenReaderEnabled
 
   return (
     <GalleryContext.Provider
-      value={{label, itemKeys: keys, activeIndex: pageIndex}}>
+      value={{
+        label,
+        itemKeys: keys,
+        activeIndex: pageIndex,
+        onSelectPage: IS_WEB ? onSelectPage : undefined,
+      }}>
       <View style={a.w_full}>
         <View
           ref={contentRef}

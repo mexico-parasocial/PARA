@@ -137,6 +137,7 @@ it('checks gallery image alt text with the same owner context', () => {
   const gallery: app.bsky.embed.external.ViewGallery = {
     ...view,
     $type: 'app.bsky.embed.external#viewGallery',
+    viewer: undefined,
     associatedRefs: [
       {
         ...view.associatedRefs![0],

@@ -32,12 +32,15 @@ export function originVerifyMiddleware(ctx: AppContext): RequestHandler {
   }
 }
 
-export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
-  httpLogger.error({err}, 'request error')
-  if (res.headersSent) {
-    return next(err)
+export function errorHandler(onFatalError: () => void): ErrorRequestHandler {
+  return (err, _req, res, next) => {
+    const rendererTrapped = err instanceof WebAssembly.RuntimeError
+    httpLogger.error({err, rendererTrapped}, 'request error')
+    // A trapped renderer can stay broken even though the process is healthy.
+    if (rendererTrapped) onFatalError()
+    if (res.headersSent) return next(err)
+    return res.status(500).end('server error')
   }
-  return res.status(500).end('server error')
 }
 
 export async function getImage(url: string) {

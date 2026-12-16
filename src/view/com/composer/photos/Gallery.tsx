@@ -188,6 +188,8 @@ const GalleryItem = ({
   return (
     <View
       ref={altBtnRef}
+      // The alt text sheet needs this mounted view as its zoom anchor.
+      collapsable={false}
       style={imageStyle}
       // Fixes ALT and icons appearing with half opacity when the post is inactive
       renderToHardwareTextureAndroid>

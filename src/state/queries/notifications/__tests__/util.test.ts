@@ -1,12 +1,15 @@
 import {type DidString} from '@atproto/syntax'
 import {describe, expect, it, jest} from '@jest/globals'
 
-import {type FeedPage, type Notification, type UnreadCheck} from '../types'
+import {type app} from '#/lexicons'
+import {type FeedPage, type UnreadCheck} from '../types'
 import {
   groupNotifications,
   markUnreadCheckSeen,
   summarizeUnreadCheck,
 } from '../util'
+
+type Notification = app.bsky.notification.listNotifications.Notification
 
 jest.mock('#/state/queries/profile', () => ({precacheProfile: jest.fn()}))
 
@@ -118,6 +121,7 @@ function makePage(...groups: Notification[][]): FeedPage {
   return {
     cursor: undefined,
     seenAt: new Date(0),
+    priority: false,
     items: groups.map(([notification, ...additional]) => ({
       _reactKey: notification.uri,
       type: 'unknown',

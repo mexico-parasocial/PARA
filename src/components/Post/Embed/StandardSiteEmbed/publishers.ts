@@ -49,3 +49,9 @@ export function matchStandardSitePublisherByUri(
 ): StandardSitePublisher | null {
   return matchByHost(hostFromUri(uri))
 }
+
+export function matchStandardSitePublisherByProvider(
+  providerId: string | undefined,
+): StandardSitePublisher | null {
+  return matchByHost(providerId?.toLowerCase() ?? null)
+}

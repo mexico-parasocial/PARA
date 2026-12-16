@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react'
@@ -22,10 +23,12 @@ import {batchedUpdates} from '#/lib/batchedUpdates'
 import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
 import {useScrollHandlers} from '#/lib/ScrollContext'
 import {addStyle} from '#/lib/styles'
+import {useSession} from '#/state/session'
 import {useIsWithinSplitView} from '#/screens/Messages/components/splitView/context'
 import {useTheme, web} from '#/alf'
 import * as Layout from '#/components/Layout'
 import {useAnalytics} from '#/analytics'
+import {useListVirtualizer} from './useListVirtualizer.web'
 
 export type ListMethods = {
   scrollToTop: () => void
@@ -86,6 +89,8 @@ function ListImpl<ItemT>(
     contentContainerStyle,
     data,
     desktopFixedHeight,
+    disableVirtualization,
+    initialNumToRender,
     headerOffset,
     keyExtractor,
     refreshing: _unsupportedRefreshing,
@@ -106,6 +111,8 @@ function ListImpl<ItemT>(
 ) {
   const contextScrollHandlers = useScrollHandlers()
   const {isWithinSplitView} = useIsWithinSplitView()
+  const {currentAccount} = useSession()
+  const ax = useAnalytics()
   const t = useTheme()
 
   // automatically disable full window scroll when within split view
@@ -151,88 +158,9 @@ function ListImpl<ItemT>(
   }
 
   const getScrollableNode = useCallback(() => {
-    if (disableFullWindowScroll) {
-      const element = nativeRef.current
-      if (!element) return
-
-      return {
-        get scrollWidth() {
-          return element.scrollWidth
-        },
-        get scrollHeight() {
-          return element.scrollHeight
-        },
-        get clientWidth() {
-          return element.clientWidth
-        },
-        get clientHeight() {
-          return element.clientHeight
-        },
-        get scrollY() {
-          return element.scrollTop
-        },
-        get scrollX() {
-          return element.scrollLeft
-        },
-        scrollTo(options?: ScrollToOptions) {
-          element.scrollTo(options)
-        },
-        scrollBy(options: ScrollToOptions) {
-          element.scrollBy(options)
-        },
-        addEventListener(
-          event: string,
-          handler: EventListenerOrEventListenerObject,
-        ) {
-          element.addEventListener(event, handler)
-        },
-        removeEventListener(
-          event: string,
-          handler: EventListenerOrEventListenerObject,
-        ) {
-          element.removeEventListener(event, handler)
-        },
-      }
-    } else {
-      return {
-        get scrollWidth() {
-          return document.documentElement.scrollWidth
-        },
-        get scrollHeight() {
-          return document.documentElement.scrollHeight
-        },
-        get clientWidth() {
-          return window.innerWidth
-        },
-        get clientHeight() {
-          return window.innerHeight
-        },
-        get scrollY() {
-          return window.scrollY
-        },
-        get scrollX() {
-          return window.scrollX
-        },
-        scrollTo(options: ScrollToOptions) {
-          window.scrollTo(options)
-        },
-        scrollBy(options: ScrollToOptions) {
-          window.scrollBy(options)
-        },
-        addEventListener(
-          event: string,
-          handler: EventListenerOrEventListenerObject,
-        ) {
-          window.addEventListener(event, handler)
-        },
-        removeEventListener(
-          event: string,
-          handler: EventListenerOrEventListenerObject,
-        ) {
-          window.removeEventListener(event, handler)
-        },
-      }
-    }
+    if (!disableFullWindowScroll) return windowScrollable
+    const element = nativeRef.current
+    return element ? createElementScrollable(element) : undefined
   }, [disableFullWindowScroll])
 
   const nativeRef = useRef<HTMLDivElement>(null)
@@ -251,6 +179,34 @@ function ListImpl<ItemT>(
     },
     [],
   )
+
+  const [isInsideVisibleTree, setIsInsideVisibleTree] = useState(false)
+  const rowKeys = useMemo(
+    () =>
+      Array.from(
+        data ?? [],
+        (item, index) => keyExtractor?.(item, index) ?? String(index),
+      ),
+    [data, keyExtractor],
+  )
+  const virtualize =
+    ax.features.enabled(ax.features.WebListVirtualizationEnable) &&
+    !disableVirtualization &&
+    !props.horizontal &&
+    rowKeys.length > (initialNumToRender ?? 10) * 3 &&
+    typeof ResizeObserver !== 'undefined'
+  const virtual = useListVirtualizer({
+    enabled: virtualize,
+    cacheScope:
+      keyExtractor && props.testID
+        ? JSON.stringify([currentAccount?.did, props.testID])
+        : undefined,
+    keys: rowKeys,
+    initialNumToRender,
+    scrollRoot: disableFullWindowScroll ? nativeRef : null,
+    rowNodes: rowNodesRef,
+  })
+  const scrollRequest = useRef(0)
 
   useImperativeHandle(
     ref,
@@ -283,17 +239,29 @@ function ListImpl<ItemT>(
       },
 
       scrollToIndex({animated = true, index}) {
-        const node = rowNodesRef.current.get(index)
-        // scrollIntoView with block: 'center' roughly matches the caller's
-        // viewPosition of 0.3 - not exact, but close enough and it respects
-        // whichever element is the scroll container (window or nativeRef).
-        node?.scrollIntoView({
-          block: 'center',
-          behavior: animated ? 'smooth' : 'instant',
-        })
+        const request = ++scrollRequest.current
+        const scrollToRow = () => {
+          const node = rowNodesRef.current.get(index)
+          node?.scrollIntoView({
+            block: 'center',
+            behavior: animated ? 'smooth' : 'instant',
+          })
+          return Boolean(node)
+        }
+        if (scrollToRow()) return
+        const offset = virtual.scrollOffsetForIndex(index)
+        if (offset === undefined) return
+
+        getScrollableNode()?.scrollTo({top: offset, behavior: 'instant'})
+        let attempts = 12
+        const settle = () => {
+          if (request !== scrollRequest.current || scrollToRow()) return
+          if (--attempts > 0) requestAnimationFrame(settle)
+        }
+        requestAnimationFrame(settle)
       },
     }),
-    [getScrollableNode],
+    [getScrollableNode, virtual.scrollOffsetForIndex],
   )
 
   // --- onContentSizeChange, maintainVisibleContentPosition ---
@@ -301,7 +269,6 @@ function ListImpl<ItemT>(
   useResizeObserver(containerRef, onContentSizeChange)
 
   // --- onScroll ---
-  const [isInsideVisibleTree, setIsInsideVisibleTree] = useState(false)
   useWebListTelemetry({
     containerRef: nativeRef,
     enabled: isInsideVisibleTree,
@@ -439,22 +406,47 @@ function ListImpl<ItemT>(
             />
           )}
           {headerComponent}
-          {isEmpty
-            ? emptyComponent
-            : (data as Array<ItemT>)?.map((item, index) => {
-                const key = keyExtractor!(item, index)
-                return (
-                  <Row<ItemT>
-                    key={key}
-                    item={item}
-                    index={index}
-                    renderItem={renderItem}
-                    extraData={extraData}
-                    onItemSeen={onItemSeen}
-                    registerRowNode={registerRowNode}
+          {isEmpty ? (
+            emptyComponent
+          ) : (
+            <>
+              {virtualize && (
+                <>
+                  <div ref={virtual.marker} />
+                  <OffscreenRows
+                    keys={rowKeys.slice(0, virtual.start)}
+                    start={0}
+                    offsets={virtual.offsets}
+                    measurements={virtual.measurements}
                   />
-                )
-              })}
+                </>
+              )}
+              {Array.from(data ?? [])
+                .slice(virtual.start, virtual.end)
+                .map((item, i) => {
+                  const index = virtual.start + i
+                  return (
+                    <Row<ItemT>
+                      key={rowKeys[index]}
+                      item={item}
+                      index={index}
+                      renderItem={renderItem}
+                      extraData={extraData}
+                      onItemSeen={onItemSeen}
+                      registerRowNode={registerRowNode}
+                    />
+                  )
+                })}
+              {virtualize && (
+                <OffscreenRows
+                  keys={rowKeys.slice(virtual.end)}
+                  start={virtual.end}
+                  offsets={virtual.offsets}
+                  measurements={virtual.measurements}
+                />
+              )}
+            </>
+          )}
           {onEndReached && !isEmpty && (
             <EdgeVisibility
               root={disableFullWindowScroll ? nativeRef : null}
@@ -468,6 +460,119 @@ function ListImpl<ItemT>(
       </Layout.Center>
     </View>
   )
+}
+
+// React Compiler cannot compile getters defined inside a component.
+function createElementScrollable(element: HTMLElement) {
+  return {
+    get scrollWidth() {
+      return element.scrollWidth
+    },
+    get scrollHeight() {
+      return element.scrollHeight
+    },
+    get clientWidth() {
+      return element.clientWidth
+    },
+    get clientHeight() {
+      return element.clientHeight
+    },
+    get scrollY() {
+      return element.scrollTop
+    },
+    get scrollX() {
+      return element.scrollLeft
+    },
+    scrollTo(options?: ScrollToOptions) {
+      element.scrollTo(options)
+    },
+    scrollBy(options: ScrollToOptions) {
+      element.scrollBy(options)
+    },
+    addEventListener(
+      event: string,
+      handler: EventListenerOrEventListenerObject,
+    ) {
+      element.addEventListener(event, handler)
+    },
+    removeEventListener(
+      event: string,
+      handler: EventListenerOrEventListenerObject,
+    ) {
+      element.removeEventListener(event, handler)
+    },
+  }
+}
+
+const windowScrollable = {
+  get scrollWidth() {
+    return document.documentElement.scrollWidth
+  },
+  get scrollHeight() {
+    return document.documentElement.scrollHeight
+  },
+  get clientWidth() {
+    return window.innerWidth
+  },
+  get clientHeight() {
+    return window.innerHeight
+  },
+  get scrollY() {
+    return window.scrollY
+  },
+  get scrollX() {
+    return window.scrollX
+  },
+  scrollTo(options: ScrollToOptions) {
+    window.scrollTo(options)
+  },
+  scrollBy(options: ScrollToOptions) {
+    window.scrollBy(options)
+  },
+  addEventListener(event: string, handler: EventListenerOrEventListenerObject) {
+    window.addEventListener(event, handler)
+  },
+  removeEventListener(
+    event: string,
+    handler: EventListenerOrEventListenerObject,
+  ) {
+    window.removeEventListener(event, handler)
+  },
+}
+
+function OffscreenRows({
+  keys,
+  start,
+  offsets,
+  measurements,
+}: {
+  keys: string[]
+  start: number
+  offsets: number[]
+  measurements: ReadonlyMap<string, {text: string}>
+}) {
+  if (!keys.length) return null
+  if (!('onbeforematch' in document.body)) {
+    return (
+      <div style={{height: offsets[start + keys.length] - offsets[start]}} />
+    )
+  }
+  return keys.map((key, index) => (
+    <div
+      key={key}
+      ref={setHiddenUntilFound}
+      style={{
+        height: offsets[start + index + 1] - offsets[start + index],
+        color: 'transparent',
+        overflow: 'hidden',
+      }}>
+      {measurements.get(key)?.text}
+    </div>
+  ))
+}
+
+function setHiddenUntilFound(node: HTMLDivElement | null) {
+  node?.setAttribute('hidden', 'until-found')
 }
 
 type ChromiumPerformance = Performance & {
@@ -494,7 +599,7 @@ function getWebListDiagnostics(
 }
 
 /**
- * APP-2859 diagnostic telemetry. Web List currently mounts every loaded row;
+ * APP-2859 diagnostic telemetry for large web lists.
  * these events let us correlate list growth and browser main-thread stalls by
  * route without including any row content. Remove after the investigation.
  */
@@ -512,7 +617,9 @@ function useWebListTelemetry({
   const ax = useAnalytics()
   const reportedMilestones = useRef(new Set<number>())
   const itemCountRef = useRef(itemCount)
-  itemCountRef.current = itemCount
+  useEffect(() => {
+    itemCountRef.current = itemCount
+  }, [itemCount])
   const isLargeList = itemCount >= LARGE_LIST_MILESTONES[0]
 
   useEffect(() => {
@@ -695,6 +802,7 @@ let Row = function RowImpl<ItemT>({
       observer.observe(row)
     }
     return () => {
+      clearTimeout(intersectionTimeout.current)
       if (row) {
         observer.unobserve(row)
       }
@@ -719,7 +827,7 @@ let Row = function RowImpl<ItemT>({
       ref={rowRef}
       // @ts-expect-error web only, for the tooltip rule in style.css
       dataSet={{listRow: ''}}>
-    {renderItem({
+      {renderItem({
         item,
         index,
         separators: null as unknown as ListRenderItemInfo<ItemT>['separators'],

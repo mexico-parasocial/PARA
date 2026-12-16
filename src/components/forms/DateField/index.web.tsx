@@ -11,14 +11,43 @@ import {CalendarDays_Stroke2_Corner0_Rounded as CalendarDays} from '#/components
 export * as utils from '#/components/forms/DateField/utils'
 export const LabelText = TextField.LabelText
 
-const InputBase = forwardRef<HTMLInputElement, TextInputProps>(
-  ({style, editable, ...props}, ref) => {
+const InputBase = forwardRef<
+  HTMLInputElement,
+  TextInputProps &
+    Pick<React.InputHTMLAttributes<HTMLInputElement>, 'min' | 'max'>
+>(
+  (
+    {
+      accessibilityHint,
+      accessibilityLabel,
+      editable,
+      max,
+      min,
+      onBlur,
+      onChange,
+      onFocus,
+      placeholder,
+      style,
+      testID,
+      value,
+    },
+    ref,
+  ) => {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-call
     return unstable_createElement('input', {
-      ...props,
       ref,
       type: 'date',
+      'aria-description': accessibilityHint,
+      'aria-label': accessibilityLabel,
       disabled: editable === false,
+      max,
+      min,
+      onBlur,
+      onChange,
+      onFocus,
+      placeholder,
+      testID,
+      value,
       style: [
         StyleSheet.flatten(style),
         {

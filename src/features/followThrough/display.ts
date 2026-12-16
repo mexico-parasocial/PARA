@@ -1,7 +1,4 @@
-import {
-  type FollowThroughSummaryView,
-  type FollowThroughView,
-} from '#/lib/api/follow-through'
+import {type FollowThroughSummaryView} from '#/lib/api/follow-through'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -59,7 +56,7 @@ export type DueState =
  * supplies the distance in whole days.
  */
 export function dueState(
-  item: Pick<FollowThroughView, 'currentDueAt' | 'dueAt' | 'overdue'>,
+  item: {currentDueAt?: string; dueAt?: string; overdue: boolean},
   now: number,
 ): DueState {
   const at = item.currentDueAt ?? item.dueAt

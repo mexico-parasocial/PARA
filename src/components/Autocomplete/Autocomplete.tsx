@@ -1,4 +1,4 @@
-import {useCallback} from 'react'
+import {useCallback, useEffect} from 'react'
 import {View} from 'react-native'
 import {Sift, type UseSiftReturn} from '@bsky.app/sift'
 
@@ -46,6 +46,22 @@ export function Autocomplete({
   fullWidth?: boolean
 }) {
   const t = useTheme()
+  const input = sift.elements.input
+
+  useEffect(() => {
+    if (!IS_WEB || !input || !('addEventListener' in input)) return
+
+    // Sift attaches a DOM keydown handler to the input. Let the IME process
+    // these keys without selecting or dismissing a suggestion.
+    function ignoreComposition(event: KeyboardEvent) {
+      if (event.isComposing || event.keyCode === 229) {
+        event.stopImmediatePropagation()
+      }
+    }
+
+    input.addEventListener('keydown', ignoreComposition, true)
+    return () => input.removeEventListener('keydown', ignoreComposition, true)
+  }, [input])
 
   const updatePosition = useCallback(() => {
     void sift.updatePosition()

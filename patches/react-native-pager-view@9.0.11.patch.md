@@ -1,5 +1,14 @@
 # react-native-pager-view+9.0.11.patch
 
+## Defer iOS pager attachment and detachment
+
+UIKit can be traversing its view-controller children when a status-bar or safe
+area update mounts a pager. Defer the first attachment and final detachment
+until the next main-queue turn. Transfers between existing parents stay
+synchronous for nested SwiftUI pages. The hosting view is added immediately.
+
+Backports the behavior from [Bluesky PR #12552](https://github.com/bluesky-social/social-app/pull/12552).
+
 Carries one local Android fix and two iOS changes. The Android part only
 touches `android/src/main/java/com/reactnativepagerview/ComposePagerView.kt`.
 Drop each part once a release contains it.

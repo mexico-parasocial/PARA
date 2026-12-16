@@ -1,2 +1,16 @@
-<manifest>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <queries>
+    <package android:name="com.instagram.android" />
+  </queries>
+  <application>
+    <provider
+      android:name="expo.modules.blueskyswissarmy.instagramstory.InstagramStoryFileProvider"
+      android:authorities="${applicationId}.InstagramStoryFileProvider"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/instagram_story_paths" />
+    </provider>
+  </application>
 </manifest>

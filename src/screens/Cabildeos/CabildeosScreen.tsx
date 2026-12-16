@@ -42,10 +42,12 @@ import {usePoliticalAffiliation} from '#/state/shell/political-affiliation'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
+import {EmptyStateError} from '#/components/EmptyStates'
 import {CircleInfo_Stroke2_Corner0_Rounded as InfoIcon} from '#/components/icons/Circle'
 import {Megaphone_Stroke2_Corner0_Rounded as MegaphoneIcon} from '#/components/icons/Megaphone'
 import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import * as Layout from '#/components/Layout'
+import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
 
 type LobbyingVisibility = 'public' | 'private'
@@ -953,7 +955,7 @@ export function CabildeosScreen({embedded = false}: {embedded?: boolean} = {}) {
   const t = useTheme()
   const {i18n} = useLingui()
   const navigation = useNavigation<NavigationProp>()
-  const {refetch} = useCabildeosQuery()
+  const {isPending, isError, refetch} = useCabildeosQuery()
   const [refreshing, setRefreshing] = useState(false)
 
   const onRefresh = useCallback(async () => {
@@ -1028,11 +1030,22 @@ export function CabildeosScreen({embedded = false}: {embedded?: boolean} = {}) {
               </Button>
             </View>
           ) : null}
-          <LobbyingSection
-            onPressItem={handlePressLobbyingItem}
-            onPressSeeAll={handlePressLobbyingList}
-            onPressRegionalSeeAll={handlePressRegionalLobbying}
-          />
+          {isPending ? (
+            <View style={[a.py_2xl, a.align_center]}>
+              <Loader size="lg" />
+            </View>
+          ) : isError ? (
+            <EmptyStateError
+              message={i18n._(msg`Couldn't load cabildeos. Tap to retry.`)}
+              onRetry={() => void refetch()}
+            />
+          ) : (
+            <LobbyingSection
+              onPressItem={handlePressLobbyingItem}
+              onPressSeeAll={handlePressLobbyingList}
+              onPressRegionalSeeAll={handlePressRegionalLobbying}
+            />
+          )}
         </ScrollView>
       </Center>
 

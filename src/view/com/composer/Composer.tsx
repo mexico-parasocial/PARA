@@ -56,7 +56,7 @@ import {RichText} from '@bsky/sdk/richtext'
 import {msg, plural} from '@lingui/core/macro'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
-import {useQueries, useQueryClient} from '@tanstack/react-query'
+import {useQueries, useQuery, useQueryClient} from '@tanstack/react-query'
 
 import * as apilib from '#/lib/api/index'
 import {EmbeddingDisabledError} from '#/lib/api/resolve'
@@ -233,6 +233,7 @@ export const ComposePost = ({
   onPost,
   onPostSuccess,
   quote: initQuote,
+  quoteUri: initQuoteUri,
   mention: initMention,
   text: initText,
   imageUris: initImageUris,
@@ -441,7 +442,7 @@ export const ComposePost = ({
     composerReducer,
     {
       initImageUris,
-      initQuoteUri: initQuote?.uri,
+      initQuoteUri: initQuote?.uri ?? initQuoteUri,
       initText,
       initMention,
       initInteractionSettings: preferences?.postInteractionSettings,
@@ -450,6 +451,48 @@ export const ComposePost = ({
   )
 
   const thread = composerState.thread
+  const uncheckedQuoteUri = initQuote ? undefined : initQuoteUri
+  const {data: uncheckedQuote, error: uncheckedQuoteError} = useQuery({
+    ...resolveLinkQueryOptions(
+      {appviewClient: client, chatClient},
+      uncheckedQuoteUri ?? '',
+    ),
+    enabled: !!uncheckedQuoteUri,
+  })
+
+  useEffect(() => {
+    if (!uncheckedQuoteUri) return
+    const post = thread.posts.find(
+      item => item.embed.quote?.uri === uncheckedQuoteUri,
+    )
+    if (!post) return
+
+    const author =
+      uncheckedQuote?.type === 'record' && uncheckedQuote.kind === 'post'
+        ? uncheckedQuote.view.author.viewer
+        : undefined
+    let message: string
+    if (uncheckedQuoteError instanceof EmbeddingDisabledError) {
+      message = l`This post’s author has disabled quote posts.`
+    } else if (uncheckedQuoteError) {
+      message = l`Couldn’t load the post to quote`
+    } else if (
+      author?.blocking ||
+      author?.blockedBy ||
+      author?.blockingByList
+    ) {
+      message = l`Cannot interact with a blocked user`
+    } else {
+      return
+    }
+
+    composerDispatch({
+      type: 'update_post',
+      postId: post.id,
+      postAction: {type: 'embed_remove_quote'},
+    })
+    Toast.show(message, {type: uncheckedQuoteError ? 'error' : 'warning'})
+  }, [uncheckedQuoteUri, uncheckedQuote, uncheckedQuoteError, thread, l])
   const activePost = thread.posts[composerState.activePostIndex]
   const classificationPost = thread.posts[0]
   const nextPost: PostDraft | undefined =
@@ -632,7 +675,7 @@ export const ComposePost = ({
         | 'Deeplink'
         | 'Other',
       isReply: !!replyTo,
-      hasQuote: !!initQuote,
+      hasQuote: !!(initQuote || initQuoteUri),
       hasDraft: false,
     })
   })()

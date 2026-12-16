@@ -10,22 +10,28 @@ import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {formatCount} from '#/view/com/util/numeric/format'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {type AtmospherePhotoCardData} from '#/screens/Atmosphere/data/exploreData'
+import {
+  AtmosphereMetricsContext,
+  getAtmosphereContentIdentity,
+} from '#/screens/Atmosphere/metrics'
 import {atoms as a, useTheme, web} from '#/alf'
 import {useInteractionState} from '#/components/hooks/useInteractionState'
 import {Heart2_Stroke2_Corner0_Rounded as Heart} from '#/components/icons/Heart2'
-import {AtmosphereMetricsContext} from '#/screens/Atmosphere/metrics'
 import {isModifiedClickEvent, Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
+import {type RecommendationFeedback} from '../feedback'
 import {type ExploreGalleryFocusProps} from './ExploreGallery'
 
 export function PhotoCard({
   photo,
   galleryFocus,
   onOpen,
+  sendFeedback,
 }: {
   photo: AtmospherePhotoCardData
   galleryFocus?: ExploreGalleryFocusProps
   onOpen?: () => void
+  sendFeedback?: RecommendationFeedback
 }) {
   const metric = useContext(AtmosphereMetricsContext)
   const {t: l, i18n} = useLingui()
@@ -50,10 +56,21 @@ export function PhotoCard({
       to={photo.href}
       preferNativeApp
       onPress={event => {
-        metric?.('atmosphere:content:press', {
-          tab: 'explore',
-          collection: 'social.grain.gallery',
-        })
+        sendFeedback?.('app.bsky.feed.defs#clickthroughItem')
+        const identity = getAtmosphereContentIdentity(
+          'social.grain.gallery',
+          photo.associatedRefs,
+        )
+        if (identity) {
+          metric?.('atmosphere:content:press', {
+            ...identity,
+            tab: 'explore',
+            destination:
+              onOpen && !isModifiedClickEvent(event)
+                ? 'photoDialog'
+                : 'external',
+          })
+        }
         if (onOpen && !isModifiedClickEvent(event)) {
           event.preventDefault()
           onOpen()

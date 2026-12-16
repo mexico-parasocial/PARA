@@ -2,7 +2,6 @@ import {ScrollView, View} from 'react-native'
 import {moderateProfile, type ModerationOpts} from '@bsky/sdk/moderation'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
-import {Trans} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 
 import {isBlockedOrBlocking, isMuted} from '#/lib/moderation/blocked-and-muted'
@@ -36,11 +35,29 @@ export function RecentChats({
   const ax = useAnalytics()
   const control = useDialogContext()
   const {currentAccount} = useSession()
-  const {data} = useListConvosQuery({
+  const {data, isPending} = useListConvosQuery({
     status: 'accepted',
     lockStatus: 'unlocked',
   })
-  const convos = data?.pages[0]?.convos?.slice(0, 10)
+  const convos = (data?.pages[0]?.convos ?? [])
+    .flatMap(raw => {
+      const convo = parseConvoView(raw, currentAccount?.did)
+      const primaryMember = convo?.primaryMember
+      if (
+        !convo ||
+        !primaryMember ||
+        convo.view.muted ||
+        primaryMember.handle === 'missing.invalid'
+      )
+        return []
+      if (
+        convo.kind === 'direct' &&
+        (isBlockedOrBlocking(primaryMember) || isMuted(primaryMember))
+      )
+        return []
+      return [{convo, primaryMember}]
+    })
+    .slice(0, 10)
   const moderationOpts = useModerationOpts()
   const navigation = useNavigation<NavigationProp>()
 
@@ -59,7 +76,7 @@ export function RecentChats({
     })
   }
 
-  if (!moderationOpts) return null
+  if (!moderationOpts || (!isPending && !convos.length)) return null
 
   return (
     <View
@@ -70,31 +87,17 @@ export function RecentChats({
         contentContainerStyle={[a.gap_sm, a.px_md]}
         showsHorizontalScrollIndicator={false}
         nestedScrollEnabled>
-        {convos && convos.length > 0 ? (
-          convos.map(c => {
-            const convo = parseConvoView(c, currentAccount?.did)
-
-            if (!convo) return null
-
-            if (
-              !convo.primaryMember ||
-              convo.primaryMember.handle === 'missing.invalid' ||
-              convo.view.muted
-            ) {
-              return null
-            }
-
-            return (
-              <RecentChatItem
-                key={convo.view.id}
-                convo={convo}
-                primaryMember={convo.primaryMember}
-                onPress={() => onSelectChat(convo.view.id)}
-                moderationOpts={moderationOpts}
-                isPost={!!postUri}
-              />
-            )
-          })
+        {convos.length ? (
+          convos.map(({convo, primaryMember}) => (
+            <RecentChatItem
+              key={convo.view.id}
+              convo={convo}
+              primaryMember={primaryMember}
+              onPress={() => onSelectChat(convo.view.id)}
+              moderationOpts={moderationOpts}
+              isPost={!!postUri}
+            />
+          ))
         ) : (
           <>
             <ConvoSkeleton />
@@ -105,7 +108,6 @@ export function RecentChats({
           </>
         )}
       </ScrollView>
-      {convos && convos.length === 0 && <NoConvos />}
     </View>
   )
 }
@@ -214,34 +216,6 @@ function ConvoSkeleton() {
           a.rounded_xs,
         ]}
       />
-    </View>
-  )
-}
-
-function NoConvos() {
-  const t = useTheme()
-
-  return (
-    <View
-      style={[
-        a.absolute,
-        a.inset_0,
-        a.justify_center,
-        a.align_center,
-        a.px_2xl,
-      ]}>
-      <View
-        style={[a.absolute, a.inset_0, t.atoms.bg_contrast_25, {opacity: 0.5}]}
-      />
-      <Text
-        style={[
-          a.text_sm,
-          t.atoms.text_contrast_high,
-          a.text_center,
-          a.font_semi_bold,
-        ]}>
-        <Trans>Start a conversation, and it will appear here.</Trans>
-      </Text>
     </View>
   )
 }

@@ -176,6 +176,31 @@ describe.each([true, false])('PublicationCard (gtPhone: %s)', gtPhone => {
     expect(screen.getByText('A description')).toBeTruthy()
   })
 
+  it('renders subscriber counts when supplied by Explore', () => {
+    const {setupI18n} =
+      jest.requireActual<typeof import('@lingui/core')>('@lingui/core')
+    const lingui = jest.requireMock('@lingui/react')
+    const i18n = setupI18n({locale: 'en', messages: {en: {}}})
+    const useLingui = jest.spyOn(lingui, 'useLingui').mockReturnValue({
+      i18n,
+      _: i18n._.bind(i18n),
+    })
+    try {
+      render(
+        <PublicationCard
+          publication={{
+            ...publication,
+            subscriptionCount: 31,
+            knownSubscriberCount: 2,
+          }}
+        />,
+      )
+      expect(screen.getByText('31 subscribers · 2 you follow')).toBeVisible()
+    } finally {
+      useLingui.mockRestore()
+    }
+  })
+
   it.each([0, -1, undefined] as const)(
     'gives both links tabIndex %s and only the primary link the ref',
     tabIndex => {

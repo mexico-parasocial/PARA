@@ -33,6 +33,12 @@ class ViewController: UIViewController, WKScriptMessageHandler, WKNavigationDele
     webView.contentMode = .scaleToFill
     webView.navigationDelegate = self
     self.view.addSubview(webView)
+    NSLayoutConstraint.activate([
+      webView.topAnchor.constraint(equalTo: view.topAnchor),
+      webView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+      webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+    ])
     self.webView = webView
     self.webView?.load(URLRequest(url: URL(string: "https://bsky.app/?splash=true&clip=true")!))
   }

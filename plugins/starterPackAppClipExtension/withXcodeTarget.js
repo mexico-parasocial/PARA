@@ -1,6 +1,10 @@
 const {IOSConfig, withXcodeProject} = require('expo/config-plugins')
 
-const BUILD_PHASE_FILES = ['AppDelegate.swift', 'ViewController.swift']
+const BUILD_PHASE_FILES = [
+  'AppDelegate.swift',
+  'SceneDelegate.swift',
+  'ViewController.swift',
+]
 
 const withXcodeTarget = (config, {targetName}) => {
   return withXcodeProject(config, config => {
@@ -12,6 +16,12 @@ const withXcodeTarget = (config, {targetName}) => {
         if (
           pbxProject.pbxNativeTargetSection()[key].name === `"${targetName}"`
         ) {
+          IOSConfig.XcodeUtils.addBuildSourceFileToGroup({
+            filepath: `${targetName}/SceneDelegate.swift`,
+            groupName: targetName,
+            project: pbxProject,
+            targetUuid: key,
+          })
           return config
         }
       }
@@ -43,8 +53,7 @@ const withXcodeTarget = (config, {targetName}) => {
      */
     const pbxGroup = pbxProject.addPbxGroup(
       [
-        'AppDelegate.swift',
-        'ViewController.swift',
+        ...BUILD_PHASE_FILES,
         'Images.xcassets',
         `${targetName}.entitlements`,
         'Info.plist',

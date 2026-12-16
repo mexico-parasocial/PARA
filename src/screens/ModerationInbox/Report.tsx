@@ -182,13 +182,47 @@ function ReportDetails({
     fallbackReasonLabels.get(report.reasonType) ??
     l`Unknown report reason`
   const note = report.reason
+  const statuses = [
+    report.accountStatus?.hosting === 'deleted'
+      ? l`Account deleted`
+      : undefined,
+    report.accountStatus?.hosting === 'deactivated'
+      ? l`Account deactivated`
+      : undefined,
+    report.accountStatus?.hosting === 'suspended'
+      ? l`Account suspended by its host`
+      : undefined,
+    report.accountStatus?.hosting === 'takendown'
+      ? l`Account taken down by its host`
+      : undefined,
+    report.accountStatus?.enforcement === 'suspended'
+      ? l`Account suspended by moderation`
+      : undefined,
+    report.accountStatus?.enforcement === 'takendown'
+      ? l`Account taken down by moderation`
+      : undefined,
+    report.subjectStatus?.deleted ? l`Content deleted` : undefined,
+    report.subjectStatus?.takendown
+      ? l`Content taken down by moderation`
+      : undefined,
+  ].filter(status => status !== undefined)
 
   return (
     <View style={[a.p_lg, a.gap_lg]}>
       <ReportActionSummary report={report} resolution={resolution} />
 
+      {statuses.length ? (
+        <ContentBlock header={l`Content and account status`}>
+          {statuses.map(status => (
+            <Text key={status} style={a.text_md}>
+              {status}
+            </Text>
+          ))}
+        </ContentBlock>
+      ) : null}
+
       <ContentBlock header={l`What you reported`}>
-        <ReportSubjectPreview report={report} />
+        <ReportSubjectPreview report={report} allowReportRecordSnapshot />
 
         <View style={[a.gap_2xs]}>
           <Text style={[a.text_sm, t.atoms.text_contrast_high]}>

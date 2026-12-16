@@ -2,6 +2,7 @@ import {
   forwardRef,
   useCallback,
   useEffect,
+  useEffectEvent,
   useImperativeHandle,
   useMemo,
   useRef,
@@ -41,6 +42,7 @@ import {type BottomSheetNativeComponent} from '@bsky.app/bottom-sheet/src/Bottom
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 
+import {mergeRefs} from '#/lib/merge-refs'
 import {ScrollProvider} from '#/lib/ScrollContext'
 import {logger} from '#/logger'
 import {useA11y} from '#/state/a11y'
@@ -61,7 +63,10 @@ import {
   getMeasuredDialogContentHeight,
   shouldMeasureDialogContentHeight,
 } from '#/components/Dialog/sheetSizing'
-import {getDialogSourceViewTag} from '#/components/Dialog/sourceViewTag'
+import {
+  getDialogSourceViewTag,
+  getNativeViewTag,
+} from '#/components/Dialog/sourceViewTag'
 import {
   type DialogControlProps,
   type DialogInnerProps,
@@ -95,6 +100,7 @@ export function Outer({
     useDialogStateControlContext()
   const safeAreaInsets = useSafeAreaInsets()
 
+  const isRegisteredOpen = useRef(false)
   const prevSnapPoint = useRef<BottomSheetSnapPoint>(
     BottomSheetSnapPoint.Hidden,
   )
@@ -107,6 +113,7 @@ export function Outer({
     BottomSheetSnapPoint.Partial,
   )
   const [desiredContentHeight, setDesiredContentHeight] = useState<number>()
+  const [contentScrollViewTag, setContentScrollViewTag] = useState<number>()
   const shouldMeasureContentHeight = shouldMeasureDialogContentHeight({
     isIOS: IS_IOS,
     isIPad: IS_IPAD,
@@ -158,6 +165,7 @@ export function Outer({
       )
       onOpen?.()
       setDialogIsOpen(control.id, true)
+      isRegisteredOpen.current = true
       ref.current?.present()
     },
     [
@@ -186,6 +194,7 @@ export function Outer({
     // This removes the dialog from our list of stored dialogs. Not super necessary on iOS, but on Android this
     // tells us that we need to toggle the accessibility overlay setting
     setDialogIsOpen(control.id, false)
+    isRegisteredOpen.current = false
     setDesiredContentHeight(undefined)
     callQueuedCallbacks()
     onClose?.()
@@ -234,6 +243,17 @@ export function Outer({
     }
   }
 
+  const releaseOpenDialogState = useEffectEvent(() => {
+    if (!isRegisteredOpen.current) return
+    isRegisteredOpen.current = false
+    setDialogIsOpen(control.id, false)
+    if (prevSnapPoint.current === BottomSheetSnapPoint.Full) {
+      setFullyExpandedCount(count => count - 1)
+    }
+    prevSnapPoint.current = BottomSheetSnapPoint.Hidden
+  })
+  useEffect(() => () => releaseOpenDialogState(), [])
+
   useImperativeHandle(
     control.ref,
     () => ({
@@ -247,6 +267,7 @@ export function Outer({
     nativeOptions?.maxHeight != null ||
     nativeOptions?.fullHeight === true ||
     presentation?.isPopover === true ||
+    (IS_IOS && presentation != null && contentScrollViewTag != null) ||
     (shouldMeasureContentHeight &&
       presentation != null &&
       desiredContentHeight != null)
@@ -255,6 +276,7 @@ export function Outer({
     (presentation?.isPopover === true ||
       nativeOptions?.fullHeight === true ||
       nativeOptions?.maxHeight != null ||
+      (IS_IOS && contentScrollViewTag != null) ||
       (shouldMeasureContentHeight && desiredContentHeight != null))
       ? Math.min(
           nativeOptions?.maxHeight ?? presentation.height,
@@ -277,6 +299,10 @@ export function Outer({
       isHeightConstrained,
       shouldMeasureContentHeight,
       setDesiredContentHeight,
+      setContentScrollViewTag:
+        IS_IOS && !nativeOptions?.fullHeight
+          ? setContentScrollViewTag
+          : undefined,
     }),
     [
       close,
@@ -290,6 +316,7 @@ export function Outer({
       setDesiredContentHeight,
       presentation?.isPopover,
       nativeOptions?.popover,
+      nativeOptions?.fullHeight,
     ],
   )
 
@@ -309,6 +336,7 @@ export function Outer({
       desiredContentHeight={
         shouldMeasureContentHeight ? desiredContentHeight : undefined
       }
+      contentScrollViewTag={IS_IOS ? contentScrollViewTag : undefined}
       disableDrag={disableDrag}>
       <SafeAreaInsetsContext.Provider
         value={presentation?.safeAreaInsets ?? safeAreaInsets}>
@@ -320,7 +348,9 @@ export function Outer({
                 testID={testID}
                 style={[
                   a.relative,
-                  isHeightConstrained && a.flex_1,
+                  isHeightConstrained &&
+                    (IS_ANDROID || nativeOptions?.fullHeight) &&
+                    a.flex_1,
                   IS_ANDROID && isHeightConstrained && a.flex_shrink,
                   presentationMaxHeight != null && {
                     maxHeight: presentationMaxHeight,
@@ -380,7 +410,19 @@ export function ScrollableInner({
     shouldMeasureContentHeight,
     isNativePopover,
     setDesiredContentHeight,
+    setContentScrollViewTag,
   } = useDialogContext()
+  const scrollRef = useMemo(
+    () =>
+      mergeRefs([
+        ref,
+        (scroll: React.ComponentRef<typeof ScrollView> | null) =>
+          setContentScrollViewTag?.(
+            getNativeViewTag(scroll?.getNativeScrollRef()),
+          ),
+      ]),
+    [ref, setContentScrollViewTag],
+  )
   const isAtMaxSnapPoint =
     nativeSnapPoint === BottomSheetSnapPoint.Full || isNativePopover
   const insets = useSafeAreaInsets()
@@ -430,7 +472,10 @@ export function ScrollableInner({
   return (
     <>
       <ScrollView
-        style={[isHeightConstrained && a.flex_1, style]}
+        style={[
+          isHeightConstrained && (IS_IOS ? a.flex_shrink : a.flex_1),
+          style,
+        ]}
         contentContainerStyle={[
           a.pt_2xl,
           IS_LIQUID_GLASS ? a.px_2xl : a.px_xl,
@@ -442,7 +487,7 @@ export function ScrollableInner({
           }),
           contentContainerStyle,
         ]}
-        ref={ref}
+        ref={scrollRef}
         showsVerticalScrollIndicator={IS_ANDROID ? false : undefined}
         contentInsetAdjustmentBehavior={
           isAtMaxSnapPoint ? 'automatic' : 'never'

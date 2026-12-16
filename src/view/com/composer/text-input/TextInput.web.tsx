@@ -207,6 +207,10 @@ export function TextInput({
           }
         },
         handleKeyDown: (view, event) => {
+          // The IME owns these keys while the user confirms a composition.
+          if (event.isComposing || view.composing || event.keyCode === 229) {
+            return false
+          }
           if ((event.metaKey || event.ctrlKey) && event.code === 'Enter') {
             textInputWebEmitter.emit('publish')
             return true

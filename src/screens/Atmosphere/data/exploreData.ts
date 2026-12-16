@@ -30,6 +30,8 @@ export type AtmospherePublicationCardData = {
   id: string
   title: string
   view: app.bsky.embed.external.ViewExternal
+  subscriptionCount?: number
+  knownSubscriberCount?: number
 }
 
 export type AtmosphereAppCardData = {
@@ -64,6 +66,7 @@ export type AtmospherePhotoCardData = {
   imageAlt?: string
   likeCount: number
   authorProfile: app.bsky.actor.defs.ProfileViewBasic
+  associatedRefs?: app.bsky.embed.external.ViewGallery['associatedRefs']
 }
 
 export type AtmosphereLivestreamCardData = {
@@ -74,6 +77,7 @@ export type AtmosphereLivestreamCardData = {
   activeCount?: number
   image?: string
   authorProfile: app.bsky.actor.defs.ProfileViewBasic
+  associatedRefs?: app.bsky.embed.external.ViewLivestream['associatedRefs']
 }
 
 /** Keeps the first item for each id, preserving order. */
@@ -148,6 +152,8 @@ export function getAtmospherePublications(
     data.publications.items.map(({view: publication}) => ({
       id: publication.uri,
       title: publication.title,
+      subscriptionCount: publication.subscriptionCount,
+      knownSubscriberCount: publication.viewer?.knownSubscriberCount,
       view: {
         uri: publication.uri,
         title: publication.title,
@@ -233,6 +239,7 @@ export function getAtmosphereLivestreams(
           title: livestream.title.trim(),
           active: livestream.active,
           image: livestream.image,
+          associatedRefs: livestream.associatedRefs,
           authorProfile,
         },
       ]
@@ -257,6 +264,7 @@ export function getAtmospherePhotos(
           image: image.thumbnail,
           imageAlt: image.alt || undefined,
           likeCount: photo.likeCount ?? 0,
+          associatedRefs: photo.associatedRefs,
           authorProfile,
         },
       ]

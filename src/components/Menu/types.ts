@@ -9,6 +9,7 @@ import {
   type AccessibilityRole,
   type GestureResponderEvent,
   type PressableProps,
+  type View,
 } from 'react-native'
 
 import {type TextStyleProp, type ViewStyleProp} from '#/alf'
@@ -69,8 +70,8 @@ export type TriggerChildProps =
        * object is empty.
        */
       props: {
-        ref: null
-        onPress: () => void
+        ref: RefObject<React.ComponentRef<typeof View> | null>
+        onPress: (event?: GestureResponderEvent) => void
         onFocus: () => void
         onBlur: () => void
         onPressIn: () => void
@@ -120,3 +121,11 @@ export type ItemIconProps = PropsWithChildren<{
 }>
 
 export type GroupProps = PropsWithChildren<ViewStyleProp & {}>
+
+export type OuterProps = PropsWithChildren<
+  ViewStyleProp & {
+    showCancel?: boolean
+    popover?: 'adaptive' | 'always' | 'never'
+    onCloseAutoFocus?: (event: Event) => void
+  }
+>

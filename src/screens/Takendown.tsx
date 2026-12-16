@@ -5,6 +5,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
+import {useNavigation} from '@react-navigation/native'
 import {useMutation} from '@tanstack/react-query'
 import {countGraphemes} from 'unicode-segmenter/grapheme'
 
@@ -12,6 +13,7 @@ import {
   MAX_REPORT_REASON_GRAPHEME_LENGTH,
   MOD_PROXY_SERVICE,
 } from '#/lib/constants'
+import {type PlatformNavigationProp} from '#/lib/routes/types'
 import {cleanError} from '#/lib/strings/errors'
 import {useAppviewClient, useSession, useSessionApi} from '#/state/session'
 import {CharProgress} from '#/view/com/composer/char-progress/CharProgress'
@@ -30,6 +32,7 @@ const COL_WIDTH = 400
 export function Takendown() {
   const {_} = useLingui()
   const t = useTheme()
+  const navigation = useNavigation<PlatformNavigationProp>()
   const insets = useSafeAreaInsets()
   const {gtMobile} = useBreakpoints()
   const {currentAccount} = useSession()
@@ -115,6 +118,18 @@ export function Takendown() {
       onPress={() => setIsAppealling(true)}>
       <ButtonText>
         <Trans>Appeal Suspension</Trans>
+      </ButtonText>
+    </Button>
+  )
+
+  const inboxBtn = !isAppealling && (
+    <Button
+      size="large"
+      color="secondary"
+      label={_(msg`Moderation inbox`)}
+      onPress={() => navigation.navigate('ModerationInbox', {})}>
+      <ButtonText>
+        <Trans>Moderation inbox</Trans>
       </ButtonText>
     </Button>
   )
@@ -231,6 +246,7 @@ export function Takendown() {
                   a.pt_5xl,
                   {paddingBottom: 200},
                 ]}>
+                {inboxBtn}
                 {secondaryBtn}
                 {primaryBtn}
               </View>
@@ -250,6 +266,7 @@ export function Takendown() {
           <View style={[a.w_full, a.gap_sm, {maxWidth: COL_WIDTH}]}>
             {primaryBtn}
             {secondaryBtn}
+            {inboxBtn}
           </View>
         </View>
       )}

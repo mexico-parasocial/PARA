@@ -8,8 +8,10 @@ import {PublicationCard} from './PublicationCard'
 
 export function FeaturedPublications({
   publications,
+  tab,
 }: {
   publications: AtmospherePublicationCardData[]
+  tab?: 'activity' | 'explore'
 }) {
   const {t: l} = useLingui()
 
@@ -19,7 +21,11 @@ export function FeaturedPublications({
     <View testID="atmospherePublicationsGallery" style={[a.gap_md]}>
       <ExploreSectionHeader title={l`Featured publications`} />
       {publications.slice(0, 5).map(publication => (
-        <PublicationCard key={publication.id} publication={publication} />
+        <PublicationCard
+          key={publication.id}
+          publication={publication}
+          tab={tab}
+        />
       ))}
     </View>
   )

@@ -4,15 +4,19 @@ import {Image} from 'expo-image'
 import {moderateProfile} from '@bsky/sdk/moderation'
 import {useLingui} from '@lingui/react/macro'
 
-import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {niceDate} from '#/lib/strings/time'
+import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {type AtmosphereArticleCardData} from '#/screens/Atmosphere/data/exploreData'
+import {
+  AtmosphereMetricsContext,
+  getAtmosphereContentIdentity,
+} from '#/screens/Atmosphere/metrics'
 import {atoms as a, useTheme, web} from '#/alf'
 import {useInteractionState} from '#/components/hooks/useInteractionState'
-import {AtmosphereMetricsContext} from '#/screens/Atmosphere/metrics'
 import {Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
 import {IS_NATIVE} from '#/env'
+import {type RecommendationFeedback} from '../feedback'
 import {AtmosphereCardMenu} from './AtmosphereCardMenu'
 import {type ExploreGalleryFocusProps} from './ExploreGallery'
 
@@ -20,10 +24,12 @@ export function ArticleCard({
   article,
   width,
   galleryFocus,
+  sendFeedback,
 }: {
   article: AtmosphereArticleCardData
   width?: number
   galleryFocus?: ExploreGalleryFocusProps
+  sendFeedback?: RecommendationFeedback
 }) {
   const metric = useContext(AtmosphereMetricsContext)
   const {t: l, i18n} = useLingui()
@@ -58,12 +64,20 @@ export function ArticleCard({
       <View style={[a.flex_1, a.rounded_md, a.overflow_hidden]}>
         <Link
           to={article.href}
-          onPress={() =>
-            metric?.('atmosphere:content:press', {
-              tab: 'explore',
-              collection: 'site.standard.document',
-            })
-          }
+          onPress={() => {
+            sendFeedback?.('app.bsky.feed.defs#clickthroughItem')
+            const identity = getAtmosphereContentIdentity(
+              'site.standard.document',
+              article.view?.associatedRefs,
+            )
+            if (identity) {
+              metric?.('atmosphere:content:press', {
+                ...identity,
+                tab: 'explore',
+                destination: 'external',
+              })
+            }
+          }}
           label={l`Open ${article.title}`}
           ref={galleryFocus?.focusRef}
           tabIndex={galleryFocus?.tabIndex}
@@ -160,6 +174,7 @@ export function ArticleCard({
           reportableTypes={['site.standard.document']}
           author={author}
           galleryFocus={galleryFocus}
+          sendFeedback={sendFeedback}
         />
       ) : null}
     </View>

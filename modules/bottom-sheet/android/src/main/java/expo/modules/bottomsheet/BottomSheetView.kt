@@ -602,27 +602,55 @@ class BottomSheetView(
     dialogRootViewGroup.id = id
   }
 
-  override fun addView(
-    child: View?,
-    index: Int,
-  ) {
-    this.innerView = child
-    (child as ViewGroup).let {
-      dialogRootViewGroup.addView(child, index)
-    }
+  override fun addView(child: View?, index: Int) {
+    if (child != null) addContentView(child, index)
   }
 
   override fun removeView(view: View?) {
-    UiThreadUtil.assertOnUiThread()
-    if (view != null) {
-      dialogRootViewGroup.removeView(view)
-    }
+    if (view != null) removeContentView(view)
   }
 
   override fun removeViewAt(index: Int) {
+    removeContentViewAt(index)
+  }
+
+  // Fabric must use the actual content parent for child lookup and removal.
+  val contentChildCount: Int
+    get() = dialogRootViewGroup.childCount
+
+  fun getContentChildAt(index: Int): View? = dialogRootViewGroup.getChildAt(index)
+
+  fun addContentView(child: View, index: Int) {
     UiThreadUtil.assertOnUiThread()
-    val child = getChildAt(index)
+    this.innerView = child
+    dialogRootViewGroup.addView(child, index)
+  }
+
+  fun removeContentView(child: View) {
+    UiThreadUtil.assertOnUiThread()
     dialogRootViewGroup.removeView(child)
+    if (this.innerView === child) {
+      this.innerView = null
+    }
+  }
+
+  fun removeContentViewAt(index: Int) {
+    getContentChildAt(index)?.let { removeContentView(it) }
+  }
+
+  fun onDropInstance() {
+    UiThreadUtil.assertOnUiThread()
+    (appContext.reactContext as? ReactContext)?.removeLifecycleEventListener(this)
+    val orphanedDialog = this.dialog
+    this.destroy()
+    if (orphanedDialog == null) return
+    // The React view is gone, and the activity may have detached the window.
+    orphanedDialog.setOnDismissListener(null)
+    if (orphanedDialog.isShowing &&
+      orphanedDialog.window?.decorView?.isAttachedToWindow == true
+    ) {
+      orphanedDialog.dismiss()
+    }
   }
 
   override fun addChildrenForAccessibility(outChildren: ArrayList<View>?) { }

@@ -1,4 +1,4 @@
-appId: xyz.blueskyweb.app
+appId: com.para.app
 ---
 - runScript:
     file: ../setupServer.js
@@ -93,6 +93,9 @@ appId: xyz.blueskyweb.app
 - assertVisible:
     id: "composeFAB"
 - tapOn:
+    id: "bottomBarHomeBtn"
+- waitForAnimationToEnd
+- tapOn:
     id: "repostBtn"
 - tapOn:
     id: "quoteBtn"
@@ -101,6 +104,9 @@ appId: xyz.blueskyweb.app
     id: "composerPublishBtn"
 - assertVisible:
     id: "composeFAB"
+- tapOn:
+    id: "bottomBarHomeBtn"
+- waitForAnimationToEnd
 - tapOn:
     id: "repostBtn"
 - tapOn:
@@ -115,6 +121,9 @@ appId: xyz.blueskyweb.app
     id: "composerPublishBtn"
 - assertVisible:
     id: "composeFAB"
+- tapOn:
+    id: "bottomBarHomeBtn"
+- waitForAnimationToEnd
 - tapOn:
     id: "repostBtn"
 - tapOn:

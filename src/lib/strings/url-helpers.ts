@@ -1,4 +1,4 @@
-import {AtUri} from '@atproto/syntax'
+import {AtUri, parseAtUriString} from '@atproto/syntax'
 import {parse} from 'psl'
 import TLDs from 'tlds'
 
@@ -453,5 +453,16 @@ export function definitelyUrl(maybeUrl: string) {
     return url.toString()
   } catch {
     return null
+  }
+}
+
+/** Validates a post URI supplied by a compose intent. */
+export function parsePostAtUri(uri: string | null | undefined) {
+  if (!uri) return
+  const parsed = parseAtUriString(uri)
+  if (!parsed.success) return
+  const {collection, rkey, query, hash} = parsed.value
+  if (collection === 'app.bsky.feed.post' && rkey && !query && !hash) {
+    return uri
   }
 }

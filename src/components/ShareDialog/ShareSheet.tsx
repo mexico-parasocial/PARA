@@ -6,6 +6,7 @@ import {useNavigation} from '@react-navigation/native'
 
 import {type PlatformNavigationProp} from '#/lib/routes/types'
 import {type ShareResult, shareUrl} from '#/lib/sharing'
+import {logger} from '#/logger'
 import {useAppendMessageDraft} from '#/state/messages/message-drafts'
 import {useSession} from '#/state/session'
 import {atoms as a} from '#/alf'
@@ -16,15 +17,20 @@ import {RecentChats} from '#/components/PostControls/ShareMenu/RecentChats'
 import {Text} from '#/components/Typography'
 import {useAgeAssurance} from '#/ageAssurance'
 import {IS_WEB} from '#/env'
-
 import {getSharePlatform, type SharePlatformId} from './catalog'
 import {getInstalledSharePlatforms} from './detect'
-import {hasPasteFallback, needsPaste, openSharePlatform} from './share'
+import {
+  hasPasteFallback,
+  needsPaste,
+  openSharePlatform,
+  ShareOpenError,
+} from './share'
 
 export function ShareSheet({
   control,
   url,
   onSelectPostChat,
+  onShareImage,
   onNativeShareResult,
   title,
   children,
@@ -32,6 +38,7 @@ export function ShareSheet({
   control: Dialog.DialogControlProps
   url: string
   onSelectPostChat?: (conversation: string) => void
+  onShareImage?: () => void
   onNativeShareResult?: (result: ShareResult) => void
   title?: string
   children?: React.ReactNode
@@ -104,7 +111,16 @@ export function ShareSheet({
           if (!result.copiedLink) setHint(undefined)
           control.close()
         },
-        () => {
+        error => {
+          logger.warn('Could not open share destination', {
+            platform: target,
+            usedPasteFallback: paste,
+            stage: error instanceof ShareOpenError ? error.stage : 'unknown',
+            errorName:
+              error instanceof ShareOpenError && error.cause instanceof Error
+                ? error.cause.name
+                : 'Unknown',
+          })
           if (!paste && hasPasteFallback(target) && id === operation.current) {
             showPasteHint()
           } else {
@@ -157,6 +173,15 @@ export function ShareSheet({
                     <Trans>Share via another app</Trans>
                   </ButtonText>
                 </Button>
+                {onShareImage && (
+                  <Button
+                    label={l`Share post as an image`}
+                    onPress={() => control.close(onShareImage)}>
+                    <ButtonText>
+                      <Trans>Share post as an image</Trans>
+                    </ButtonText>
+                  </Button>
+                )}
                 {installedTargets.length > 0 ? (
                   <ScrollView
                     horizontal

@@ -458,6 +458,8 @@ let PostFeed = ({
       !data?.pages[0] ||
       isFetching ||
       isRefreshing ||
+      // Let auto-pagination finish looking for the first visible page.
+      (isEmpty && hasNextPage) ||
       // Anchored Following checks with useNewPostsCheck instead, below.
       isAnchored ||
       !onHasNew ||
@@ -1314,7 +1316,9 @@ let PostFeed = ({
 
   const onItemSeen = useCallback(
     (item: FeedRow) => {
-      feedFeedback.onItemSeen(item)
+      if (item.type === 'sliceItem' || item.type === 'videoGridRow') {
+        feedFeedback.onItemSeen(item)
+      }
       onTopRowSeen(item)
 
       // Events that should fire exactly once for every new post, regardless of

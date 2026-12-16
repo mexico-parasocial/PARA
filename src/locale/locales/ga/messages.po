@@ -1592,8 +1592,8 @@ msgstr "Cuir leis"
 
 #. placeholder {0}: 8 - items.length
 #: src/screens/StarterPack/Wizard/index.tsx:605
-msgid "Add {0} more to continue"
-msgstr "Cuir {0} eile leis chun dul ar aghaidh"
+msgid "{0, plural, one {Add # more to continue} other {Add # more to continue}}"
+msgstr "{0, plural, other {Cuir # eile leis chun dul ar aghaidh}}"
 
 #: src/components/StarterPack/Wizard/WizardListCard.tsx:62
 msgid "Add {displayName} to Starter Pack"

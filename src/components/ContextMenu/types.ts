@@ -57,7 +57,7 @@ export type ContextType = {
     id: string,
     rect: Measurement,
     onTouchUp: () => void,
-  ) => void
+  ) => () => void
   hoverablesSV: SharedValue<Record<string, {id: string; rect: Measurement}>>
   hoveredMenuItem: string | null
   setHoveredMenuItem: React.Dispatch<React.SetStateAction<string | null>>

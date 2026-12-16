@@ -16,7 +16,9 @@ import {
   useGetCopyForSubject,
   useGlobalReportDialogControl,
 } from '#/components/moderation/ReportDialog'
+import * as Toast from '#/components/Toast'
 import {type app} from '#/lexicons'
+import {type RecommendationFeedback} from '../feedback'
 import {type ExploreGalleryFocusProps} from './ExploreGallery'
 
 const BUTTON_VISUAL_ADJUSTMENT = 4
@@ -32,6 +34,7 @@ export function AtmosphereCardMenu({
   reportableTypes,
   author,
   galleryFocus,
+  sendFeedback,
   offsetY = 0,
   offsetX = 0,
   children,
@@ -51,6 +54,7 @@ export function AtmosphereCardMenu({
    */
   author?: app.bsky.actor.defs.ProfileViewBasic
   galleryFocus?: ExploreGalleryFocusProps
+  sendFeedback?: RecommendationFeedback
   /**
    * Distance from the card's top edge.
    */
@@ -67,7 +71,7 @@ export function AtmosphereCardMenu({
 }) {
   const {t: l} = useLingui()
   const navigation = useNavigation<NavigationProp>()
-  const openLink = useOpenLink()
+  const openLink = useOpenLink({preferNativeApp: type === 'photo'})
   const reportDialogControl = useGlobalReportDialogControl()
   const getReportCopy = useGetCopyForSubject()
   let labels: {trigger: string; view: string; report: string}
@@ -107,6 +111,13 @@ export function AtmosphereCardMenu({
       'nsid' in parsedSubject && reportableTypes.includes(parsedSubject.nsid),
   )
 
+  function submitFeedback(
+    event: 'app.bsky.feed.defs#requestMore' | 'app.bsky.feed.defs#requestLess',
+  ) {
+    sendFeedback?.(event)
+    Toast.show(l({message: 'Feedback sent to feed operator', context: 'toast'}))
+  }
+
   return (
     <View
       style={[
@@ -140,22 +151,49 @@ export function AtmosphereCardMenu({
         </Menu.Trigger>
         <Menu.Outer>
           <Menu.Group>
-            <Menu.Item label={labels.view} onPress={() => openLink(item.uri)}>
+            <Menu.Item
+              label={labels.view}
+              onPress={() => {
+                sendFeedback?.('app.bsky.feed.defs#clickthroughItem')
+                return openLink(item.uri)
+              }}>
               <Menu.ItemText>{labels.view}</Menu.ItemText>
               <Menu.ItemIcon icon={ExternalLinkIcon} position="right" />
             </Menu.Item>
             {author && (
               <Menu.Item
                 label={l`View author profile`}
-                onPress={() =>
+                onPress={() => {
+                  sendFeedback?.('app.bsky.feed.defs#clickthroughAuthor')
                   navigation.navigate('Profile', {name: author.did})
-                }>
+                }}>
                 <Menu.ItemText>{l`View author profile`}</Menu.ItemText>
                 <Menu.ItemIcon icon={PersonIcon} position="right" />
               </Menu.Item>
             )}
             {children}
           </Menu.Group>
+          {sendFeedback ? (
+            <>
+              <Menu.Divider />
+              <Menu.Group>
+                <Menu.Item
+                  label={l`Show more like this`}
+                  onPress={() =>
+                    submitFeedback('app.bsky.feed.defs#requestMore')
+                  }>
+                  <Menu.ItemText>{l`Show more like this`}</Menu.ItemText>
+                </Menu.Item>
+                <Menu.Item
+                  label={l`Show less like this`}
+                  onPress={() =>
+                    submitFeedback('app.bsky.feed.defs#requestLess')
+                  }>
+                  <Menu.ItemText>{l`Show less like this`}</Menu.ItemText>
+                </Menu.Item>
+              </Menu.Group>
+            </>
+          ) : null}
           <Menu.Divider />
           <Menu.Group>
             {reportTargets.length ? (

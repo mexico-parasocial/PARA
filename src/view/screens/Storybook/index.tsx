@@ -1,10 +1,14 @@
 import {lazy, Suspense} from 'react'
+import {type RouteProp, useRoute} from '@react-navigation/native'
 
+import {type CommonNavigatorParams} from '#/lib/routes/types'
 import * as Layout from '#/components/Layout'
 
 const Storybook = lazy(() => import('./Storybook'))
 
 export function StorybookScreen() {
+  const {params} = useRoute<RouteProp<CommonNavigatorParams, 'Debug'>>()
+  const story = params?.story
   return (
     <Layout.Screen>
       <Layout.Header.Outer>
@@ -16,7 +20,7 @@ export function StorybookScreen() {
       </Layout.Header.Outer>
       <Layout.Content keyboardShouldPersistTaps="handled">
         <Suspense fallback={null}>
-          <Storybook />
+          <Storybook key={story} story={story} />
         </Suspense>
       </Layout.Content>
     </Layout.Screen>

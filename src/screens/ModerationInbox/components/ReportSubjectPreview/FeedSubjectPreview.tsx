@@ -14,12 +14,14 @@ import {PreviewContent} from './PreviewContent'
 export function FeedSubjectPreview({
   report,
   uri,
+  allowRecordSnapshot = false,
 }: {
   report: Pick<
     tools.ozone.inbox.getReport.$OutputBody['report'],
     'subject' | 'record'
   >
   uri: AtUri
+  allowRecordSnapshot?: boolean
 }) {
   const {i18n, t: l} = useLingui()
   const query = useFeedSourceInfoQuery({uri: uri.toString()})
@@ -38,7 +40,13 @@ export function FeedSubjectPreview({
     : undefined
   const moderation =
     view && opts ? moderateFeedGenerator(view, opts) : creatorModeration
-  const available = !!matches && !!moderation
+  const canOpen = !!matches && !!moderation
+  const available =
+    canOpen ||
+    (allowRecordSnapshot &&
+      !!record &&
+      !!creatorModeration &&
+      !moderation?.ui('contentList').filter)
   const feedName = available
     ? (record?.displayName ?? view?.displayName)
     : undefined
@@ -77,7 +85,7 @@ export function FeedSubjectPreview({
       moderation={moderation?.ui('contentView')}
       metadataText={metadataText}
       to={
-        available
+        canOpen
           ? {screen: 'CustomFeed', params: {name: uri.host, rkey: uri.rkey}}
           : undefined
       }

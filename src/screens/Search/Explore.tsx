@@ -935,7 +935,7 @@ export function Explore({
           )
           ax.metric('suggestedUser:seen', {
             logContext: 'Explore',
-            recId: item.recId,
+            recId: item.recId == null ? undefined : String(item.recId),
             position: position !== -1 ? position - 1 : 0, // -1 to account for header
             suggestedDid: item.profile.did,
             category: null,

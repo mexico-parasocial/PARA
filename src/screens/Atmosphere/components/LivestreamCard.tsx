@@ -10,10 +10,13 @@ import {sanitizeHandle} from '#/lib/strings/handles'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {type AtmosphereLivestreamCardData} from '#/screens/Atmosphere/data/exploreData'
+import {
+  AtmosphereMetricsContext,
+  getAtmosphereContentIdentity,
+} from '#/screens/Atmosphere/metrics'
 import {atoms as a, useTheme} from '#/alf'
 import {Eye_Stroke2_Corner0_Rounded as EyeIcon} from '#/components/icons/Eye'
 import {Play_Filled_Corner2_Rounded as PlayIcon} from '#/components/icons/Play'
-import {AtmosphereMetricsContext} from '#/screens/Atmosphere/metrics'
 import {Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
 import {type ExploreGalleryFocusProps} from './ExploreGallery'
@@ -22,10 +25,12 @@ export function LivestreamCard({
   livestream,
   width,
   galleryFocus,
+  tab = 'explore',
 }: {
   livestream: AtmosphereLivestreamCardData
   width?: number
   galleryFocus?: ExploreGalleryFocusProps
+  tab?: 'activity' | 'explore'
 }) {
   const metric = useContext(AtmosphereMetricsContext)
   const {t: l} = useLingui()
@@ -54,12 +59,19 @@ export function LivestreamCard({
       <View style={[a.flex_1, a.rounded_md, a.overflow_hidden]}>
         <Link
           to={livestream.href}
-          onPress={() =>
-            metric?.('atmosphere:content:press', {
-              tab: 'explore',
-              collection: 'place.stream.livestream',
-            })
-          }
+          onPress={() => {
+            const identity = getAtmosphereContentIdentity(
+              'place.stream.livestream',
+              livestream.associatedRefs,
+            )
+            if (identity) {
+              metric?.('atmosphere:content:press', {
+                ...identity,
+                tab,
+                destination: 'external',
+              })
+            }
+          }}
           label={
             livestream.active
               ? livestream.activeCount

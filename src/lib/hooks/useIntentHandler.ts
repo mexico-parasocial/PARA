@@ -6,7 +6,10 @@ import {Referrer} from '@bsky.app/expo-bluesky-swiss-army'
 
 import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {parseLinkingUrl} from '#/lib/parseLinkingUrl'
-import {getChatInviteCodeFromUrl} from '#/lib/strings/url-helpers'
+import {
+  getChatInviteCodeFromUrl,
+  parsePostAtUri,
+} from '#/lib/strings/url-helpers'
 import {logger} from '#/logger'
 import {usePrefetchJoinLinkPreviews} from '#/state/queries/join-links'
 import {useSession} from '#/state/session'
@@ -76,6 +79,7 @@ export function useIntentHandler() {
             text: params.get('text'),
             imageUrisStr: params.get('imageUris'),
             videoUri: params.get('videoUri'),
+            atUri: params.get('at-uri'),
           })
           return
         }
@@ -104,6 +108,9 @@ export function useIntentHandler() {
       }
     }
 
+    // Expo WebBrowser exclusively consumes this OAuth callback. Keep the
+    // authorization code out of navigation and previousIntentUrl.
+    if (incomingUrl?.startsWith('social.para:')) return
     if (incomingUrl) {
       if (previousIntentUrl === incomingUrl) {
         return
@@ -131,13 +138,16 @@ export function useComposeIntent() {
       text,
       imageUrisStr,
       videoUri,
+      atUri,
     }: {
       text: string | null
       imageUrisStr: string | null
       videoUri: string | null
+      atUri?: string | null
     }) => {
       if (!hasSession) return
       closeAllActiveElements()
+      const quoteUri = parsePostAtUri(atUri)
 
       // Whenever a video URI is present, we don't support adding images right now.
       // There are no legit web senders, so the video path is native-only, and the
@@ -147,6 +157,7 @@ export function useComposeIntent() {
         openComposer({
           text: text ?? undefined,
           videoUri: {uri, width: Number(width), height: Number(height)},
+          quoteUri,
           logContext: 'Deeplink',
         })
         return
@@ -173,6 +184,7 @@ export function useComposeIntent() {
         openComposer({
           text: text ?? undefined,
           imageUris: IS_NATIVE ? imageUris : undefined,
+          quoteUri,
           logContext: 'Deeplink',
         })
       }, 500)

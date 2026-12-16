@@ -321,7 +321,15 @@ let PostFeed = ({
   }, [lastFetchedAt])
 
   const checkForNew = useNonReactiveCallback(async () => {
-    if (!data?.pages[0] || isFetching || !onHasNew || !enabled || disablePoll) {
+    // Auto-pagination is still looking for the first visible page when an empty feed has a cursor.
+    if (
+      !data?.pages[0] ||
+      isFetching ||
+      (isEmpty && hasNextPage) ||
+      !onHasNew ||
+      !enabled ||
+      disablePoll
+    ) {
       return
     }
 

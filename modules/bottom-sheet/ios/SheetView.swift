@@ -10,6 +10,12 @@ class SheetView: ExpoView {
 
   // Native content height observation (eliminates JS bridge round-trip)
   private var contentHeightObservation: NSKeyValueObservation?
+  private var scrollViewBoundsObservation: NSKeyValueObservation?
+  private var scrollContentSizeObservation: NSKeyValueObservation?
+  private weak var contentScrollComponentView: UIView?
+  private weak var contentScrollView: UIScrollView?
+  private var contentMeasurementScheduled = false
+  private var lastMeasuredContentHeight: CGFloat?
 
   // Events
   private let onAttemptDismiss = EventDispatcher()
@@ -49,16 +55,14 @@ class SheetView: ExpoView {
   var minHeight: CGFloat = 0
   var maxHeight: CGFloat?
   var desiredContentHeight: CGFloat? {
+    didSet { self.scheduleContentMeasurement() }
+  }
+  var contentScrollViewTag: Int? {
     didSet {
-      guard let desiredContentHeight,
-            (self.isOpen || self.isOpening),
-            !self.isClosing else { return }
-      let clampedHeight = self.clampHeight(desiredContentHeight)
-      self.sheetVc?.updateContentSize(
-        contentHeight: clampedHeight,
-        preventExpansion: self.preventExpansion
-      )
-      self.selectedDetentIdentifier = self.sheetVc?.getCurrentDetentIdentifier()
+      if oldValue != self.contentScrollViewTag {
+        self.observeContentScrollView()
+        self.scheduleContentMeasurement()
+      }
     }
   }
   private var lastPresentedSize = CGSize.zero
@@ -107,7 +111,12 @@ class SheetView: ExpoView {
   }
 
   deinit {
-    self.destroy()
+    if let controller = self.sheetVc {
+      DispatchQueue.main.async {
+        Self.dismissOrphanedSheet(controller)
+      }
+    }
+    self.teardown()
   }
 
   override func mountChildComponentView(
@@ -169,30 +178,13 @@ class SheetView: ExpoView {
   }
 
   private func destroy() {
-    /*
-     * React can remove this view while its sheet is still presented, e.g. when
-     * a dropped session resets the tree keyed by account. Without dismissing it
-     * here, UIKit keeps the presented controller alive with its React content
-     * gone, leaving an empty sheet over the next screen. After a normal dismiss
-     * presentingViewController is already nil, so this is a no-op there.
-     */
-    if let presentedVc = self.sheetVc,
-       presentedVc.presentingViewController != nil,
-       !presentedVc.isBeingDismissed {
-      DispatchQueue.main.async {
-        presentedVc.dismiss(animated: true)
-      }
-    }
     let shouldNotifyClosed =
       self.sheetVc != nil || self.isOpen || self.isOpening || self.isClosing
-    self.contentHeightObservation?.invalidate()
-    self.contentHeightObservation = nil
     if shouldNotifyClosed {
       self.isClosing = false
       self.isOpening = false
       self.isOpen = false
     }
-    self.sheetVc = nil
     self.selectedDetentIdentifier = nil
     self.didSeedCanvasSize = false
     self.lastCanvasSize = nil
@@ -200,6 +192,20 @@ class SheetView: ExpoView {
     self.lastPresentedInsets = nil
     self.lastPresentedBottomOffset = nil
     self.lastPresentedIsPopover = nil
+    self.teardown()
+  }
+
+  private func teardown() {
+    self.contentHeightObservation?.invalidate()
+    self.contentHeightObservation = nil
+    self.scrollViewBoundsObservation?.invalidate()
+    self.scrollContentSizeObservation?.invalidate()
+    self.scrollViewBoundsObservation = nil
+    self.scrollContentSizeObservation = nil
+    self.contentScrollComponentView = nil
+    self.contentScrollView = nil
+    self.lastMeasuredContentHeight = nil
+    self.sheetVc = nil
 
     if let innerView = self.innerView {
       self.touchHandler?.detach(from: innerView)
@@ -209,6 +215,25 @@ class SheetView: ExpoView {
     SheetManager.shared.remove(self)
   }
 
+  // UIKit can ignore dismissal during an active presentation or swipe.
+  private static func dismissOrphanedSheet(_ controller: SheetViewController) {
+    guard let presenter = controller.presentingViewController else {
+      return
+    }
+    if let transition = controller.transitionCoordinator
+      ?? controller.presentedViewController?.transitionCoordinator {
+      transition.animate(alongsideTransition: nil) { _ in
+        DispatchQueue.main.async {
+          Self.dismissOrphanedSheet(controller)
+        }
+      }
+      return
+    }
+    if !controller.isBeingDismissed {
+      presenter.dismiss(animated: true)
+    }
+  }
+
   // MARK: - Presentation
 
   func present() {
@@ -216,11 +241,14 @@ class SheetView: ExpoView {
           !self.isOpening,
           !self.isClosing,
           let innerView = self.innerView,
-          let contentHeight = innerView.subviews.first?.frame.height,
-          contentHeight > 0 || self.fullHeight,
           let rvc = self.reactViewController() else {
       return
     }
+    if !self.fullHeight && self.contentScrollView == nil {
+      self.observeContentScrollView()
+    }
+    guard let contentHeight = self.measureContentHeight(),
+          contentHeight > 0 || self.fullHeight else { return }
 
     let sheetVc = SheetViewController(
       popoverMode: self.popover,
@@ -229,9 +257,8 @@ class SheetView: ExpoView {
       containerBackgroundColor: self.containerBackgroundColor,
       userInterfaceStyle: self.userInterfaceStyle
     )
-    let clampedContentHeight = self.clampHeight(
-      self.desiredContentHeight ?? contentHeight
-    )
+    let clampedContentHeight = self.clampHeight(contentHeight)
+    self.lastMeasuredContentHeight = clampedContentHeight
     sheetVc.setDetents(
       contentHeight: clampedContentHeight,
       preventExpansion: self.preventExpansion,
@@ -310,28 +337,73 @@ class SheetView: ExpoView {
     }
   }
 
-  // Observe the content view's bounds via KVO so that height changes are detected
-  // purely on the native side, without a JS bridge round-trip through onLayout.
-  // Calls updateContentSize directly with the observed height rather than going through
-  // updateLayout(), which has a prevLayoutDetentIdentifier guard that can block
-  // legitimate content-driven updates when detent identifiers drift during animations.
   private func startObservingContentHeight() {
     self.contentHeightObservation?.invalidate()
-
     guard let contentView = self.innerView?.subviews.first else { return }
+    self.contentHeightObservation = contentView.observe(\.bounds, options: [.new]) {
+      [weak self] _, _ in self?.scheduleContentMeasurement()
+    }
+  }
 
-    self.contentHeightObservation = contentView.observe(
-      \.bounds,
-      options: [.old, .new]
-    ) { [weak self] _, change in
-      guard let self = self,
-            (self.isOpen || self.isOpening) && !self.isClosing,
-            let oldBounds = change.oldValue,
-            let newBounds = change.newValue,
-            self.desiredContentHeight == nil,
-            oldBounds.height != newBounds.height,
-            newBounds.height > 0 else { return }
-      let clampedHeight = self.clampHeight(newBounds.height)
+  private func observeContentScrollView() {
+    self.scrollViewBoundsObservation?.invalidate()
+    self.scrollContentSizeObservation?.invalidate()
+    self.scrollViewBoundsObservation = nil
+    self.scrollContentSizeObservation = nil
+    self.contentScrollComponentView = nil
+    self.contentScrollView = nil
+
+    guard !self.fullHeight,
+          let tag = self.contentScrollViewTag,
+          let component = self.appContext?.findView(withTag: tag, ofType: UIView.self),
+          let scroll = (component as? UIScrollView)
+            ?? component.subviews.lazy.compactMap({ $0 as? UIScrollView }).first else { return }
+
+    self.contentScrollComponentView = component
+    self.contentScrollView = scroll
+    if component !== scroll {
+      self.scrollViewBoundsObservation = component.observe(\.bounds, options: [.new]) {
+        [weak self] _, _ in self?.scheduleContentMeasurement()
+      }
+    }
+    self.scrollContentSizeObservation = scroll.observe(\.contentSize, options: [.new]) {
+      [weak self] _, _ in self?.scheduleContentMeasurement()
+    }
+  }
+
+  private func measureContentHeight() -> CGFloat? {
+    guard let content = self.innerView?.subviews.first else { return nil }
+
+    // Include headers and footers while ignoring the ScrollView's viewport cap.
+    if let component = self.contentScrollComponentView,
+       let scroll = self.contentScrollView,
+       component.isDescendant(of: content),
+       scroll.contentSize.height > 0 {
+      return content.bounds.height - component.bounds.height + scroll.contentSize.height
+    }
+    return self.desiredContentHeight ?? content.bounds.height
+  }
+
+  private func scheduleContentMeasurement() {
+    guard !self.fullHeight,
+          (self.isOpen || self.isOpening),
+          !self.isClosing,
+          !self.contentMeasurementScheduled else { return }
+    self.contentMeasurementScheduled = true
+
+    // React mounts the viewport and content size in separate layout updates.
+    DispatchQueue.main.async { [weak self] in
+      guard let self = self else { return }
+      self.contentMeasurementScheduled = false
+      guard (self.isOpen || self.isOpening),
+            !self.isClosing,
+            let height = self.measureContentHeight(),
+            height > 0 else { return }
+
+      let clampedHeight = self.clampHeight(height)
+      if let lastHeight = self.lastMeasuredContentHeight,
+         abs(lastHeight - clampedHeight) < 0.5 { return }
+      self.lastMeasuredContentHeight = clampedHeight
       self.sheetVc?.updateContentSize(
         contentHeight: clampedHeight,
         preventExpansion: self.preventExpansion

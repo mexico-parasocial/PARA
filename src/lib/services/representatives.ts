@@ -39,18 +39,6 @@ type CommunityBoardListResponse = {
 }
 
 const GOVERNANCE_FETCH_LIMIT = 50
-const NATIONAL_PARTY_BOARDS: NonNullable<CommunityBoardListResponse['boards']> =
-  [
-    {communityId: 'party-pan', name: 'p/PAN', slug: 'pan'},
-    {communityId: 'party-pri', name: 'p/PRI', slug: 'pri'},
-    {communityId: 'party-pvem', name: 'p/PVEM', slug: 'pvem'},
-    {communityId: 'party-pt', name: 'p/PT', slug: 'pt'},
-    {communityId: 'party-mc', name: 'p/MC', slug: 'mc'},
-    {communityId: 'party-morena', name: 'p/Morena', slug: 'morena'},
-    {communityId: 'federal-executive', name: 'g/Federal', slug: 'federal'},
-    {communityId: 'federal-congress', name: 'g/Congress', slug: 'congress'},
-  ]
-
 /**
  * Fetch representatives with optional filtering and pagination
  */
@@ -129,10 +117,7 @@ async function fetchRepresentativesFromGovernance(
   agent: RepresentativesServiceAgent,
   params?: RepresentativesQueryParams,
 ): Promise<RepresentativeItem[]> {
-  const boards = dedupeBoards([
-    ...(await fetchCommunityBoards(agent, params)),
-    ...NATIONAL_PARTY_BOARDS,
-  ])
+  const boards = dedupeBoards(await fetchCommunityBoards(agent, params))
   const representatives: RepresentativeItem[] = []
 
   for (const board of boards) {
@@ -188,17 +173,13 @@ async function fetchCommunityBoards(
   agent: RepresentativesServiceAgent,
   params?: RepresentativesQueryParams,
 ) {
-  try {
-    const res = await agent.appviewClient.call(com.para.community.listBoards, {
-      state: params?.state && params.state !== 'All' ? params.state : undefined,
-      limit: GOVERNANCE_FETCH_LIMIT,
-      cursor: params?.cursor,
-    })
+  const res = await agent.appviewClient.call(com.para.community.listBoards, {
+    state: params?.state && params.state !== 'All' ? params.state : undefined,
+    limit: GOVERNANCE_FETCH_LIMIT,
+    cursor: params?.cursor,
+  })
 
-    return res.boards ?? []
-  } catch {
-    return []
-  }
+  return res.boards ?? []
 }
 
 async function fetchCommunityGovernance(
@@ -208,19 +189,12 @@ async function fetchCommunityGovernance(
   const communityName = board.name || board.slug || board.communityId
   if (!communityName) return null
 
-  try {
-    const res = await agent.appviewClient.call(
-      com.para.community.getGovernance,
-      {
-        community: communityName,
-        communityId: board.communityId,
-      },
-    )
+  const res = await agent.appviewClient.call(com.para.community.getGovernance, {
+    community: communityName,
+    communityId: board.communityId,
+  })
 
-    return normalizeCommunityGovernance(res, communityName, board.communityId)
-  } catch {
-    return null
-  }
+  return normalizeCommunityGovernance(res, communityName, board.communityId)
 }
 
 function normalizeActorHandle(value: string | undefined) {

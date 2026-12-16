@@ -11,25 +11,29 @@ const CARD_WIDTH = 214
 
 export function FeaturedLivestreams({
   livestreams,
+  liveNow = false,
 }: {
   livestreams: AtmosphereLivestreamCardData[]
+  liveNow?: boolean
 }) {
   const {t: l} = useLingui()
 
   if (!livestreams.length) return null
+  const title = liveNow ? l`Live now` : l`Featured livestreams`
 
   return (
     <View style={[a.gap_md]}>
-      <ExploreSectionHeader title={l`Featured livestreams`} />
+      <ExploreSectionHeader title={title} />
       <ExploreGallery
         items={livestreams}
-        label={l`Featured livestreams`}
+        label={title}
         testID="atmosphereLivestreamsGallery"
         renderItem={(item, galleryFocus) => (
           <LivestreamCard
             livestream={item}
             width={CARD_WIDTH}
             galleryFocus={galleryFocus}
+            tab={liveNow ? 'activity' : 'explore'}
           />
         )}
       />

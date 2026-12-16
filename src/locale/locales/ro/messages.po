@@ -1592,8 +1592,8 @@ msgstr "Adăugare"
 
 #. placeholder {0}: 8 - items.length
 #: src/screens/StarterPack/Wizard/index.tsx:605
-msgid "Add {0} more to continue"
-msgstr "Adăugați încă {0} pentru a continua"
+msgid "{0, plural, one {Add # more to continue} other {Add # more to continue}}"
+msgstr "{0, plural, other {Adăugați încă # pentru a continua}}"
 
 #: src/components/StarterPack/Wizard/WizardListCard.tsx:62
 msgid "Add {displayName} to Starter Pack"
@@ -17326,3 +17326,15 @@ msgstr "Numele de utilizator și parola dvs. vor fi partajate cu <0>{host}</0>. 
 #: src/components/verification/VerificationsDialog.tsx:67
 msgid "Your verifications"
 msgstr "Verificările dvs."
+
+#. placeholder {0}: formatCount(i18n, count)
+#. placeholder {1}: formatCount(i18n, count)
+#: src/screens/Atmosphere/components/PublicationCard.tsx
+msgid "{count, plural, one {{0} subscriber} other {{1} subscribers}}"
+msgstr "{count, plural, one {Un abonat} few {{0} abonați} other {{1} de abonați}}"
+
+#. placeholder {0}: formatCount(i18n, knownCount)
+#. placeholder {1}: formatCount(i18n, knownCount)
+#: src/screens/Atmosphere/components/PublicationCard.tsx
+msgid "{knownCount, plural, one {{0} you follow} other {{1} you follow}}"
+msgstr "{knownCount, plural, one {{0} dintre cei pe care îi urmărești} few {{1} dintre cei pe care îi urmărești} other {{1} dintre cei pe care îi urmărești}}"

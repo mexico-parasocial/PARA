@@ -1,15 +1,16 @@
+import {useContext} from 'react'
 import {View} from 'react-native'
 import {Image} from 'expo-image'
 import {moderateProfile} from '@bsky/sdk/moderation'
 import {Plural, Trans, useLingui} from '@lingui/react/macro'
 
+import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
+import {useOpenLink} from '#/lib/hooks/useOpenLink'
+import {moderateExternalView} from '#/lib/moderation/moderateExternalView'
 import {sanitizeDisplayName} from '#/lib/strings/display-names'
 import {sanitizeHandle} from '#/lib/strings/handles'
-import {useOpenLink} from '#/lib/hooks/useOpenLink'
-import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
-import {useRequireAuth} from '#/state/session'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
-import {moderateExternalView} from '#/lib/moderation/moderateExternalView'
+import {useRequireAuth} from '#/state/session'
 import {atoms as a} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
@@ -23,19 +24,26 @@ import {Text} from '#/components/Typography'
 import {app} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {type AtmospherePhotoCardData} from '../data/exploreData'
-import {ExploreGallery} from './ExploreGallery'
+import {type RecommendationFeedback} from '../feedback'
+import {
+  AtmosphereMetricsContext,
+  getAtmosphereContentIdentity,
+} from '../metrics'
 import {AtmosphereCardMenu} from './AtmosphereCardMenu'
-import {PhotoCard} from './PhotoCard'
+import {ExploreGallery} from './ExploreGallery'
 import {type ExploreGalleryFocusProps} from './ExploreGallery'
+import {PhotoCard} from './PhotoCard'
 
 export function PhotoDialogCard({
   photo,
   gallery,
   galleryFocus,
+  sendFeedback,
 }: {
   photo: AtmospherePhotoCardData
   gallery: app.bsky.embed.external.ViewGallery
   galleryFocus: ExploreGalleryFocusProps
+  sendFeedback?: RecommendationFeedback
 }) {
   const control = Dialog.useDialogControl()
   const opts = useModerationOpts()
@@ -49,6 +57,7 @@ export function PhotoDialogCard({
         photo={photo}
         galleryFocus={galleryFocus}
         onOpen={control.open}
+        sendFeedback={sendFeedback}
       />
       {gallery.associatedRefs?.length ? (
         <AtmosphereCardMenu
@@ -57,26 +66,33 @@ export function PhotoDialogCard({
           reportableTypes={['social.grain.gallery', 'social.grain.photo']}
           author={photo.authorProfile}
           galleryFocus={galleryFocus}
+          sendFeedback={sendFeedback}
         />
       ) : null}
       <PhotoDialog
         control={control}
         gallery={gallery}
         author={photo.authorProfile}
+        sendFeedback={sendFeedback}
       />
     </ContentHider>
   )
 }
 
-function PhotoDialog({
+export function PhotoDialog({
   control,
   gallery,
   author,
+  sendFeedback,
+  tab = 'explore',
 }: {
   control: Dialog.DialogControlProps
   gallery: app.bsky.embed.external.ViewGallery
   author: app.bsky.actor.defs.ProfileViewBasic
+  sendFeedback?: RecommendationFeedback
+  tab?: 'activity' | 'explore' | 'discover'
 }) {
+  const metric = useContext(AtmosphereMetricsContext)
   const {t: l} = useLingui()
   const {openLightbox} = useLightboxControls()
   const openLink = useOpenLink({preferNativeApp: true})
@@ -128,7 +144,10 @@ function PhotoDialog({
               <Link
                 label={authorName}
                 to={{screen: 'Profile', params: {name: author.did}}}
-                onPress={() => control.close()}>
+                onPress={() => {
+                  sendFeedback?.('app.bsky.feed.defs#clickthroughAuthor')
+                  control.close()
+                }}>
                 <Text style={a.font_semi_bold}>{authorName}</Text>
               </Link>
             ) : null}
@@ -187,6 +206,18 @@ function PhotoDialog({
                   label={l`Open in Grain`}
                   preferNativeApp
                   onPress={event => {
+                    sendFeedback?.('app.bsky.feed.defs#clickthroughEmbed')
+                    const identity = getAtmosphereContentIdentity(
+                      'social.grain.gallery',
+                      gallery.associatedRefs,
+                    )
+                    if (identity) {
+                      metric?.('atmosphere:photo:externalPress', {
+                        ...identity,
+                        tab,
+                        source: 'cta',
+                      })
+                    }
                     if (isModifiedClickEvent(event)) return
                     event.preventDefault()
                     control.close(() => void openLink(href))
@@ -198,7 +229,10 @@ function PhotoDialog({
                 </Link>
                 <Button
                   label={l`Share gallery`}
-                  onPress={() => control.close(() => shareControl.open())}>
+                  onPress={() => {
+                    sendFeedback?.('app.bsky.feed.defs#interactionShare')
+                    control.close(() => shareControl.open())
+                  }}>
                   <ButtonText>
                     <Trans>Share gallery</Trans>
                   </ButtonText>

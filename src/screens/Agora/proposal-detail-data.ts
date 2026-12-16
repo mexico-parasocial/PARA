@@ -18,7 +18,8 @@ export type LegacyProposal = {
 
 export function getProposalKind(uri: string): ProposalKind {
   try {
-    const collection = new AtUri(uri).collection
+    const {collection, rkey} = new AtUri(uri)
+    if (!rkey) return 'unsupported'
     if (collection === 'com.para.civic.cabildeo') return 'cabildeo'
     if (collection === 'com.para.community.proposal') return 'legacy'
   } catch {

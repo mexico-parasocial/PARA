@@ -6,7 +6,7 @@ import {BLUESKY_PROXY_HEADER} from '#/lib/constants'
 import {useSessionApi} from '#/state/session'
 import {useLoggedOutViewControls} from '#/state/shell/logged-out'
 import {useOnboardingDispatch} from '#/state/shell/onboarding'
-import {navigate} from '../../../Navigation'
+import {navigate, navigateToPath, resetToTab} from '#/Navigation'
 
 LogBox.ignoreAllLogs()
 
@@ -109,37 +109,37 @@ export function TestCtrls() {
       />
       <Pressable
         testID="e2eGotoHome"
-        onPress={() => navigate('Home')}
+        onPress={() => resetToTab('Home')}
         accessibilityRole="button"
         style={BTN}
       />
       <Pressable
         testID="e2eGotoSettings"
-        onPress={() => navigate('Settings')}
+        onPress={() => void navigate({name: 'Settings', params: undefined})}
         accessibilityRole="button"
         style={BTN}
       />
       <Pressable
         testID="e2eGotoModeration"
-        onPress={() => navigate('Moderation')}
+        onPress={() => void navigate({name: 'Moderation', params: undefined})}
         accessibilityRole="button"
         style={BTN}
       />
       <Pressable
         testID="e2eGotoLists"
-        onPress={() => navigate('Lists')}
+        onPress={() => void navigate({name: 'Lists', params: undefined})}
         accessibilityRole="button"
         style={BTN}
       />
       <Pressable
         testID="e2eGotoFeeds"
-        onPress={() => navigate('Feeds')}
+        onPress={() => navigateToPath('/feeds')}
         accessibilityRole="button"
         style={BTN}
       />
       <Pressable
         testID="storybookBtn"
-        onPress={() => navigate('Debug')}
+        onPress={() => void navigate({name: 'Debug', params: undefined})}
         accessibilityRole="button"
         style={BTN}
       />

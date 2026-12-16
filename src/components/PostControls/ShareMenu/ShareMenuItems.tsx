@@ -29,9 +29,11 @@ import {IS_ANDROID, IS_IOS} from '#/env'
 import {useDevMode} from '#/storage/hooks/dev-mode'
 import {RecentChats} from './RecentChats'
 import {type ShareMenuItemsProps} from './ShareMenuItems.types'
+import {canSharePostImage, SharePostImageDialog} from './SharePostImageDialog'
 
 let ShareMenuItems = ({
   post,
+  record,
   onShare: onShareProp,
 }: ShareMenuItemsProps): React.ReactNode => {
   const ax = useAnalytics()
@@ -40,6 +42,8 @@ let ShareMenuItems = ({
   const navigation = useNavigation<NavigationProp>()
   const sendViaChatControl = useDialogControl()
   const shareControl = useDialogControl()
+  const imageControl = useDialogControl()
+  const shareImage = canSharePostImage(post, record)
   const {control: menuControl} = Menu.useMenuContext()
   const [devModeEnabled] = useDevMode()
   const aa = useAgeAssurance()
@@ -186,6 +190,7 @@ let ShareMenuItems = ({
       </Menu.Outer>
       <ShareSheet
         control={shareControl}
+        onShareImage={shareImage ? () => imageControl.open() : undefined}
         url={toShareUrl(href)}
         onSelectPostChat={onSelectChatToShareTo}
         onNativeShareResult={result => {
@@ -197,6 +202,13 @@ let ShareMenuItems = ({
           })
         }}
       />
+      {shareImage && (
+        <SharePostImageDialog
+          post={post}
+          record={record}
+          control={imageControl}
+        />
+      )}
       <SendViaChatDialog
         control={sendViaChatControl}
         onSelectChat={onSelectChatToShareTo}

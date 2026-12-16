@@ -1,32 +1,27 @@
-import {useCallback} from 'react'
-import {msg} from '@lingui/core/macro'
-import {useLingui} from '@lingui/react'
+import {useLingui} from '@lingui/react/macro'
 
+import {requestPermissionsAsync} from '#/lib/media/media-library'
 import * as Toast from '#/components/Toast'
-import {IS_NATIVE} from '#/env'
 import {saveImageToMediaLibrary} from './manip'
 
-/**
- * Same as `saveImageToMediaLibrary`, but also handles permissions and toasts
- *
- * iOS doesn't not require permissions to save images to the media library,
- * so this file is platform-split as it's much simpler than the Android version.
- */
+/** Request add-only access on iOS when the user saves an image. */
 export function useSaveImageToMediaLibrary() {
-  const {_} = useLingui()
-  return useCallback(
-    async (uri: string) => {
-      if (!IS_NATIVE) {
-        throw new Error('useSaveImageToMediaLibrary is native only')
-      }
+  const {t: l} = useLingui()
 
-      try {
-        await saveImageToMediaLibrary({uri})
-        Toast.show(_(msg`Image saved`))
-      } catch (e: unknown) {
-        Toast.show(_(msg`Failed to save image: ${String(e)}`), {type: 'error'})
+  return async (uri: string) => {
+    try {
+      const permission = await requestPermissionsAsync(true)
+      if (!permission.granted) {
+        const message = permission.canAskAgain
+          ? l`Images cannot be saved unless permission is granted to access your photo library.`
+          : l`Permission to access your photo library was denied. Please enable it in your system settings.`
+        Toast.show(message, {type: 'error'})
+        return
       }
-    },
-    [_],
-  )
+      await saveImageToMediaLibrary({uri})
+      Toast.show(l`Image saved`)
+    } catch (error) {
+      Toast.show(l`Failed to save image: ${String(error)}`, {type: 'error'})
+    }
+  }
 }

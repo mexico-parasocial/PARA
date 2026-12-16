@@ -79,6 +79,7 @@ import {
   // prefetchLiveEvents,
   Provider as LiveEventsProvider,
 } from '#/features/liveEvents/context'
+import {handleSpacePopup} from '#/features/personalCivicTree/spaceAuth.web'
 import * as Geo from '#/geolocation'
 import {Splash} from '#/Splash'
 import {HideBottomBarBorderProvider} from './lib/hooks/useHideBottomBarBorder'
@@ -205,6 +206,7 @@ function App() {
   const [isReady, setReady] = useState(false)
 
   useEffect(() => {
+    if (handleSpacePopup()) return
     void Promise.all([
       initPersistedState().then(async () => {
         try {

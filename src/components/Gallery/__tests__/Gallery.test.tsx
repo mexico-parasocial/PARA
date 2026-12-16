@@ -196,16 +196,20 @@ describe('Gallery.PageDots', () => {
   })
 
   it.each([false, true])(
-    'exposes position without buttons or tab stops (web: %s)',
+    'exposes position and enables dot navigation on web (web: %s)',
     isWeb => {
       mockEnv.IS_WEB = isWeb
       threeCards({footer: dots})
-      expect(
-        screen.getByRole(isWeb ? 'image' : 'text', {
-          name: 'Cards, item 1 of 3',
-        }),
-      ).toBeTruthy()
-      expect(screen.queryAllByRole('button')).toHaveLength(0)
+      expectPosition(0)
+      expect(screen.getByTestId('galleryPageDots')).toHaveProp(
+        'accessibilityRole',
+        isWeb ? 'group' : 'text',
+      )
+      expect(screen.queryAllByRole('button')).toHaveLength(isWeb ? 3 : 0)
+      if (isWeb) {
+        fireEvent.press(screen.getByRole('button', {name: 'Show item 2 of 3'}))
+        expectPosition(1)
+      }
       for (const id of [
         'galleryPageDots',
         'galleryPageDots-0',

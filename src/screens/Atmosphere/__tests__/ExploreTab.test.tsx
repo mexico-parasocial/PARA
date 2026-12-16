@@ -18,6 +18,10 @@ jest.mock('#/screens/Atmosphere/data/useAtmosphereExploreQuery', () => ({
   useAtmosphereExploreQuery: jest.fn(),
 }))
 
+jest.mock('#/screens/Atmosphere/feedback', () => ({
+  useAtmosphereFeedback: () => () => undefined,
+}))
+
 jest.mock('#/components/Layout', () => {
   const {View} =
     jest.requireActual<typeof import('react-native')>('react-native')

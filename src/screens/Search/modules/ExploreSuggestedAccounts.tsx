@@ -121,7 +121,7 @@ let SuggestedProfileCard = ({
           'suggestedUser:press',
           {
             logContext: 'Explore',
-            recId,
+            recId: recId == null ? undefined : String(recId),
             position,
             suggestedDid: profile.did,
             category: null,
@@ -162,7 +162,7 @@ let SuggestedProfileCard = ({
                       {
                         logContext: 'Explore',
                         location: 'Card',
-                        recId,
+                        recId: recId == null ? undefined : String(recId),
                         position,
                         suggestedDid: profile.did,
                         category: null,

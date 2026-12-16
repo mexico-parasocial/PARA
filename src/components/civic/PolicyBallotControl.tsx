@@ -1,9 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
-import {useQueryClient} from '@tanstack/react-query'
 
-import {updatePostShadow} from '#/state/cache/post-shadow'
 import {
   usePolicyVoteMutation,
   useViewerPolicySignalsQuery,
@@ -40,7 +38,6 @@ export function PolicyBallotControl({
   showNotice?: boolean
 }) {
   const {_} = useLingui()
-  const queryClient = useQueryClient()
   const noticeControl = useDialogControl()
   const castVote = usePolicyVoteMutation()
   const {data: signals} = useViewerPolicySignalsQuery()
@@ -63,20 +60,10 @@ export function PolicyBallotControl({
     setResetKey(key => key + 1)
   }, [ownVote, pending])
 
-  const showVote = useCallback(
-    (vote: number) =>
-      updatePostShadow(queryClient, policyUri, {
-        voteScore: vote,
-        voteUri: vote !== 0 ? 'optimistic-vote-uri' : undefined,
-      }),
-    [policyUri, queryClient],
-  )
-
   const revert = useCallback(() => {
-    showVote(committed.current)
     // Remount the button so its own state returns to the committed vote.
     setResetKey(key => key + 1)
-  }, [showVote])
+  }, [])
 
   const cast = useCallback(
     (signal: number, announce: boolean) => {
@@ -100,7 +87,6 @@ export function PolicyBallotControl({
 
   const onVoteChange = useCallback(
     (vote: number) => {
-      showVote(vote)
       // Every tap reports a step: wait until the person stops adjusting.
       clearTimeout(timer.current)
       timer.current = setTimeout(
@@ -116,7 +102,7 @@ export function PolicyBallotControl({
         showNotice ? SETTLE_MS : CAST_SETTLE_MS,
       )
     },
-    [cast, noticeControl, showNotice, showVote],
+    [cast, noticeControl, showNotice],
   )
 
   const onConfirm = useCallback(() => {

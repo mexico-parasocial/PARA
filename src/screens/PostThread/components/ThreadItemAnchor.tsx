@@ -232,6 +232,12 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
     () => getParaPostSummaryMetrics(post, highlights.length),
     [post, highlights.length],
   )
+  const hasSummaryMetrics =
+    paraSummaryMetrics.votes !== 0 ||
+    paraSummaryMetrics.comments !== 0 ||
+    paraSummaryMetrics.highlights !== 0 ||
+    (paraSummaryMetrics.quotes !== 0 && !post.viewer?.embeddingDisabled) ||
+    paraSummaryMetrics.saves !== 0
 
   const threadgateHiddenReplies = useMergedThreadgateHiddenReplies({
     threadgateRecord,
@@ -419,11 +425,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
             post={item.value.post}
             isThreadAuthor={isThreadAuthor}
           />
-          {paraSummaryMetrics.votes !== 0 ||
-          paraSummaryMetrics.comments !== 0 ||
-          paraSummaryMetrics.highlights !== 0 ||
-          paraSummaryMetrics.quotes !== 0 ||
-          paraSummaryMetrics.saves !== 0 ? (
+          {hasSummaryMetrics ? (
             // Show this section unless we're *sure* it has no engagement.
             <View
               style={[
@@ -511,7 +513,7 @@ const ThreadItemAnchorInner = memo(function ThreadItemAnchorInner({
           />
           <View
             style={[
-              a.pt_sm,
+              !hasSummaryMetrics && a.pt_sm,
               a.pb_2xs,
               {
                 marginLeft: -5,

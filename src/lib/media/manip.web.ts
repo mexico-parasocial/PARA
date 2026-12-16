@@ -203,6 +203,4 @@ function downloadUrl(href: string, filename: string) {
   document.body.removeChild(a)
 }
 
-export async function safeDeleteAsync() {
-  // no-op
-}
+export function safeDelete(_path: string) {}

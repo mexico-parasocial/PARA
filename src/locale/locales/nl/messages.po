@@ -1592,8 +1592,8 @@ msgstr "Toevoegen"
 
 #. placeholder {0}: 8 - items.length
 #: src/screens/StarterPack/Wizard/index.tsx:605
-msgid "Add {0} more to continue"
-msgstr "Voeg er nog {0} toe om door te gaan"
+msgid "{0, plural, one {Add # more to continue} other {Add # more to continue}}"
+msgstr "{0, plural, other {Voeg er nog # toe om door te gaan}}"
 
 #: src/components/StarterPack/Wizard/WizardListCard.tsx:62
 msgid "Add {displayName} to Starter Pack"

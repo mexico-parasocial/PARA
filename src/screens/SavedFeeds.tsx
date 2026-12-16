@@ -9,6 +9,7 @@ import {View} from 'react-native'
 import type Animated from 'react-native-reanimated'
 import {useAnimatedRef, useScrollOffset} from 'react-native-reanimated'
 import {TID} from '@atproto/common-web'
+import {parseAtUriString} from '@atproto/syntax'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import {Trans} from '@lingui/react/macro'
@@ -96,6 +97,7 @@ function SavedFeedsInner({
     () => preferences.savedFeeds || [],
   )
   const hasUnsavedChanges = currentFeeds !== preferences.savedFeeds
+  const hasInvalidFeed = currentFeeds.some(isInvalidSavedFeed)
   const pinnedFeeds = currentFeeds.filter(f => f.pinned)
   const unpinnedFeeds = currentFeeds.filter(f => !f.pinned)
   const noSavedFeedsOfAnyType = pinnedFeeds.length + unpinnedFeeds.length === 0
@@ -110,6 +112,7 @@ function SavedFeedsInner({
   )
 
   const onSaveChanges = async () => {
+    if (hasInvalidFeed) return
     try {
       await overwriteSavedFeeds(currentFeeds)
       Toast.show(_(msg({message: 'Feeds updated!', context: 'toast'})))
@@ -141,7 +144,7 @@ function SavedFeedsInner({
           color={hasUnsavedChanges ? 'primary' : 'secondary'}
           onPress={onSaveChanges}
           label={_(msg`Save changes`)}
-          disabled={isOverwritePending || !hasUnsavedChanges}>
+          disabled={isOverwritePending || !hasUnsavedChanges || hasInvalidFeed}>
           <ButtonIcon icon={isOverwritePending ? Loader : SaveIcon} />
           <ButtonText>
             {gtMobile ? <Trans>Save changes</Trans> : <Trans>Save</Trans>}
@@ -303,6 +306,7 @@ function SavedFeedsA11y({
     () => preferences.savedFeeds || [],
   )
   const hasUnsavedChanges = currentFeeds !== preferences.savedFeeds
+  const hasInvalidFeed = currentFeeds.some(isInvalidSavedFeed)
   const pinnedFeeds = currentFeeds.filter(f => f.pinned)
   const unpinnedFeeds = currentFeeds.filter(f => !f.pinned)
   const noSavedFeedsOfAnyType = pinnedFeeds.length + unpinnedFeeds.length === 0
@@ -316,6 +320,7 @@ function SavedFeedsA11y({
   )
 
   const onSaveChanges = async () => {
+    if (hasInvalidFeed) return
     try {
       await overwriteSavedFeeds(currentFeeds)
       Toast.show(_(msg({message: 'Feeds updated!', context: 'toast'})))
@@ -359,7 +364,7 @@ function SavedFeedsA11y({
           color={hasUnsavedChanges ? 'primary' : 'secondary'}
           onPress={onSaveChanges}
           label={_(msg`Save changes`)}
-          disabled={isOverwritePending || !hasUnsavedChanges}>
+          disabled={isOverwritePending || !hasUnsavedChanges || hasInvalidFeed}>
           <ButtonIcon icon={isOverwritePending ? Loader : SaveIcon} />
           <ButtonText>
             {gtMobile ? <Trans>Save changes</Trans> : <Trans>Save</Trans>}
@@ -487,6 +492,7 @@ function PinnedFeedItem({
   const t = useTheme()
   const haptics = useHaptics()
   const feedUri = feed.value
+  const isInvalid = isInvalidSavedFeed(feed)
 
   const onTogglePinned = () => {
     haptics.confirm()
@@ -501,6 +507,8 @@ function PinnedFeedItem({
     <View style={[a.flex_row, t.atoms.bg]}>
       {feed.type === 'timeline' ? (
         <FollowingFeedCard />
+      ) : isInvalid ? (
+        <InvalidFeedCard />
       ) : (
         <FeedSourceCard
           feedUri={feedUri}
@@ -511,13 +519,26 @@ function PinnedFeedItem({
       )}
       <View style={[a.pr_sm, a.flex_row, a.align_center, a.gap_sm]}>
         <Button
-          testID={`feed-${feed.type}-togglePin`}
-          label={_(msg`Unpin feed`)}
-          onPress={onTogglePinned}
+          testID={
+            isInvalid
+              ? `feed-${feed.id}-removeInvalid`
+              : `feed-${feed.type}-togglePin`
+          }
+          label={isInvalid ? _(msg`Remove from my feeds`) : _(msg`Unpin feed`)}
+          onPress={
+            isInvalid
+              ? () => {
+                  haptics.confirm()
+                  setCurrentFeeds(feeds =>
+                    feeds.filter(item => item.id !== feed.id),
+                  )
+                }
+              : onTogglePinned
+          }
           size="small"
           color="primary_subtle"
           shape="square">
-          <ButtonIcon icon={PinIcon} />
+          <ButtonIcon icon={isInvalid ? TrashIcon : PinIcon} />
         </Button>
         {onMoveUp !== undefined ? (
           <>
@@ -563,6 +584,7 @@ function UnpinnedFeedItem({
   const t = useTheme()
   const haptics = useHaptics()
   const feedUri = feed.value
+  const isInvalid = isInvalidSavedFeed(feed)
 
   const onTogglePinned = () => {
     haptics.confirm()
@@ -582,6 +604,8 @@ function UnpinnedFeedItem({
     <View style={[a.flex_row, a.border_b, t.atoms.border_contrast_low]}>
       {feed.type === 'timeline' ? (
         <FollowingFeedCard />
+      ) : isInvalid ? (
+        <InvalidFeedCard />
       ) : (
         <FeedSourceCard
           feedUri={feedUri}
@@ -600,15 +624,17 @@ function UnpinnedFeedItem({
           shape="square">
           <ButtonIcon icon={TrashIcon} />
         </Button>
-        <Button
-          testID={`feed-${feed.type}-togglePin`}
-          label={_(msg`Pin feed`)}
-          onPress={onTogglePinned}
-          size="small"
-          color="secondary"
-          shape="square">
-          <ButtonIcon icon={PinIcon} />
-        </Button>
+        {!isInvalid && (
+          <Button
+            testID={`feed-${feed.type}-togglePin`}
+            label={_(msg`Pin feed`)}
+            onPress={onTogglePinned}
+            size="small"
+            color="secondary"
+            shape="square">
+            <ButtonIcon icon={PinIcon} />
+          </Button>
+        )}
       </View>
     </View>
   )
@@ -664,6 +690,32 @@ function FollowingFeedCard() {
           <Trans context="feed-name">Following</Trans>
         </Text>
       </View>
+    </View>
+  )
+}
+
+function isInvalidSavedFeed(feed: app.bsky.actor.defs.SavedFeed) {
+  if (feed.type !== 'list' && feed.type !== 'feed') return false
+  const parsed = parseAtUriString(feed.value)
+  if (!parsed.success) return true
+  const expected =
+    feed.type === 'list' ? 'app.bsky.graph.list' : 'app.bsky.feed.generator'
+  return (
+    parsed.value.collection !== expected ||
+    !parsed.value.rkey ||
+    Boolean(parsed.value.query || parsed.value.hash)
+  )
+}
+
+function InvalidFeedCard() {
+  return (
+    <View style={[a.flex_1, a.p_lg, a.gap_xs]}>
+      <Text style={a.font_semi_bold}>
+        <Trans>Invalid saved feed</Trans>
+      </Text>
+      <Text>
+        <Trans>Remove this feed to save your changes.</Trans>
+      </Text>
     </View>
   )
 }

@@ -15,12 +15,14 @@ import {PreviewContent} from './PreviewContent'
 export function ListSubjectPreview({
   report,
   uri,
+  allowRecordSnapshot = false,
 }: {
   report: Pick<
     tools.ozone.inbox.getReport.$OutputBody['report'],
     'subject' | 'record'
   >
   uri: AtUri
+  allowRecordSnapshot?: boolean
 }) {
   const {i18n, t: l} = useLingui()
   const query = useListQuery(uri.toString())
@@ -39,7 +41,13 @@ export function ListSubjectPreview({
     : undefined
   const moderation =
     view && opts ? moderateUserList(view, opts) : creatorModeration
-  const available = !!matches && !!moderation
+  const canOpen = !!matches && !!moderation
+  const available =
+    canOpen ||
+    (allowRecordSnapshot &&
+      !!record &&
+      !!creatorModeration &&
+      !moderation?.ui('contentList').filter)
   const listName = available ? (record?.name ?? view?.name) : undefined
   const title = listName ? l`List “${sanitizeDisplayName(listName)}”` : l`List`
   const description =
@@ -82,7 +90,7 @@ export function ListSubjectPreview({
       moderation={moderation?.ui('contentView')}
       metadataText={metadataText}
       to={
-        available
+        canOpen
           ? {screen: 'ProfileList', params: {name: uri.host, rkey: uri.rkey}}
           : undefined
       }

@@ -72,7 +72,7 @@ function MenuInner({
   ) : (
     <Menu.Outer
       style={[a.rounded_full]}
-      onCloseAutoFocus={evt => {
+      onCloseAutoFocus={(evt: Event) => {
         // If something has already taken focus (e.g. emoji-mart's search
         // input when swapping to the full picker), don't let Radix restore
         // focus to the trigger and steal it back.
@@ -84,7 +84,7 @@ function MenuInner({
         }
       }}>
       <View style={[a.flex_row, a.gap_xs]}>
-        {['❤️', '👍', '😆', '👀', '😢'].map(emoji => {
+        {['❤️', '👍', '😂', '👀', '😭'].map(emoji => {
           const alreadyReacted = hasAlreadyReacted(
             message,
             currentAccount?.did,

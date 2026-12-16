@@ -8,7 +8,6 @@ import {compressWithManipulator} from '#/lib/media/image/compressWithManipulator
 import {type PickerImage} from '#/lib/media/picker.shared'
 import {logger} from '#/logger'
 import {type ImageMeta} from '#/state/gallery'
-import {Features, features} from '#/analytics/features'
 
 /**
  * Re-encodes the image as a JPEG that fits `maxDimension` and `maxSize`. The
@@ -18,10 +17,7 @@ export async function compressToFit(
   source: ImageMeta,
   {maxDimension, maxSize}: {maxDimension: number; maxSize: number},
 ): Promise<PickerImage> {
-  if (
-    !isAvailable ||
-    !features.isOn(Features.ImageUploadsNativeCompressionEnable)
-  ) {
+  if (!isAvailable) {
     return compressWithManipulator(source, {maxDimension, maxSize})
   }
 

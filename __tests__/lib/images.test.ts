@@ -1,4 +1,4 @@
-import {createDownloadResumable, deleteAsync} from 'expo-file-system/legacy'
+import {Directory, File, Paths} from 'expo-file-system'
 import {manipulateAsync, SaveFormat} from 'expo-image-manipulator'
 
 import {
@@ -31,13 +31,9 @@ describe('downloadAndResize', () => {
   })
 
   it('should return resized image for valid URI and options', async () => {
-    const mockedFetch = createDownloadResumable as jest.Mock
-    mockedFetch.mockReturnValue({
-      cancelAsync: jest.fn(),
-      downloadAsync: jest
-        .fn()
-        .mockResolvedValue({uri: 'file://resized-image.jpg'}),
-    })
+    jest
+      .mocked(File.downloadFileAsync)
+      .mockResolvedValue(new File('file:///download/source.jpg'))
 
     const opts: DownloadAndResizeOpts = {
       uri: 'https://example.com/image.jpg',
@@ -50,12 +46,10 @@ describe('downloadAndResize', () => {
 
     const result = await downloadAndResize(opts)
     expect(result).toEqual(mockResizedImage)
-    expect(createDownloadResumable).toHaveBeenCalledWith(
+    expect(File.downloadFileAsync).toHaveBeenCalledWith(
       opts.uri,
-      expect.anything(),
-      {
-        cache: true,
-      },
+      expect.any(Directory),
+      {signal: expect.anything()},
     )
 
     // First time it gets called is to get dimensions
@@ -65,9 +59,9 @@ describe('downloadAndResize', () => {
       [{resize: {height: opts.height, width: opts.width}}],
       {format: SaveFormat.JPEG, compress: 1.0},
     )
-    expect(deleteAsync).toHaveBeenCalledWith(expect.any(String), {
-      idempotent: true,
-    })
+    expect(Paths.info).toHaveBeenCalledWith(
+      expect.stringContaining('-download'),
+    )
   })
 
   it('should return undefined for invalid URI', async () => {

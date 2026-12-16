@@ -1592,7 +1592,7 @@ msgstr ""
 
 #. placeholder {0}: 8 - items.length
 #: src/screens/StarterPack/Wizard/index.tsx:605
-msgid "Add {0} more to continue"
+msgid "{0, plural, one {Add # more to continue} other {Add # more to continue}}"
 msgstr ""
 
 #: src/components/StarterPack/Wizard/WizardListCard.tsx:62

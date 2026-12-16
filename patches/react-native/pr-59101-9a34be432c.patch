@@ -1,0 +1,38 @@
+diff --git a/ReactCommon/react/renderer/components/view/YogaLayoutableShadowNode.cpp b/ReactCommon/react/renderer/components/view/YogaLayoutableShadowNode.cpp
+--- a/ReactCommon/react/renderer/components/view/YogaLayoutableShadowNode.cpp
++++ b/ReactCommon/react/renderer/components/view/YogaLayoutableShadowNode.cpp
+@@ -587,11 +587,16 @@
+ void YogaLayoutableShadowNode::setSize(Size size) const {
+   ensureUnsealed();
+
++  auto width = yoga::StyleSizeLength::points(size.width);
++  auto height = yoga::StyleSizeLength::points(size.height);
+   auto style = yogaNode_.style();
+-  style.setDimension(
+-      yoga::Dimension::Width, yoga::StyleSizeLength::points(size.width));
+-  style.setDimension(
+-      yoga::Dimension::Height, yoga::StyleSizeLength::points(size.height));
++  if (style.dimension(yoga::Dimension::Width) == width &&
++      style.dimension(yoga::Dimension::Height) == height) {
++    return;
++  }
++
++  style.setDimension(yoga::Dimension::Width, width);
++  style.setDimension(yoga::Dimension::Height, height);
+   yogaNode_.setStyle(style);
+   yogaNode_.setDirty(true);
+ }
+@@ -626,7 +631,12 @@
+   ensureUnsealed();
+
+   auto style = yogaNode_.style();
+-  style.setPositionType(yoga::scopedEnum(positionType));
++  auto newPositionType = yoga::scopedEnum(positionType);
++  if (style.positionType() == newPositionType) {
++    return;
++  }
++
++  style.setPositionType(newPositionType);
+   yogaNode_.setStyle(style);
+   yogaNode_.setDirty(true);
+ }

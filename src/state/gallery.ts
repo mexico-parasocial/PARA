@@ -1,19 +1,10 @@
-import {
-  cacheDirectory,
-  copyAsync,
-  deleteAsync,
-  makeDirectoryAsync,
-} from 'expo-file-system/legacy'
+import {Directory, File, Paths} from 'expo-file-system'
 import {type ImageManipulatorContext, SaveFormat} from 'expo-image-manipulator'
 import {nanoid} from 'nanoid/non-secure'
 
 import {createLimit} from '#/lib/async/limit'
 import {POST_IMG_MAX} from '#/lib/constants'
-import {
-  getImageCacheDirectory,
-  joinPath,
-  moveIfNecessary,
-} from '#/lib/media/image/cache'
+import {getImageCacheDirectory, moveIfNecessary} from '#/lib/media/image/cache'
 import {compressToFit} from '#/lib/media/image/compressToFit'
 import {renderImage} from '#/lib/media/image-manipulator'
 import {getImageDim} from '#/lib/media/manip'
@@ -240,20 +231,15 @@ async function copyToCache(from: string): Promise<string> {
 
   // Native: copy to cache directory to survive OS temp file cleanup
   const cacheDir = getImageCacheDirectory()
-  if (!cacheDir || from.startsWith(cacheDir)) {
+  if (!cacheDir || from.startsWith(cacheDir.uri)) {
     return from
   }
 
-  const to = joinPath(cacheDir, nanoid(36))
-  await makeDirectoryAsync(cacheDir, {intermediates: true})
-
-  let normalizedFrom = from
-  if (!from.startsWith('file://') && from.startsWith('/')) {
-    normalizedFrom = `file://${from}`
-  }
-
-  await copyAsync({from: normalizedFrom, to})
-  return to
+  const source = new File(from.startsWith('/') ? `file://${from}` : from)
+  const destination = new File(cacheDir, nanoid(36))
+  cacheDir.create({idempotent: true, intermediates: true})
+  await source.copy(destination)
+  return destination.uri
 }
 
 /**
@@ -286,23 +272,22 @@ function blobToDataUri(blob: Blob): Promise<string> {
  */
 const SYSTEM_MEDIA_CACHE_DIRS = ['ImagePicker', 'ImageManipulator']
 
-/** Purge files that were created to accomodate image manipulation */
-export async function purgeTemporaryImageFiles() {
-  if (!IS_NATIVE) {
-    return
-  }
-
+/** Purge temporary outputs created while attaching media. */
+export function purgeTemporaryImageFiles() {
   const cacheDir = getImageCacheDirectory()
-  if (cacheDir) {
-    await deleteAsync(cacheDir, {idempotent: true})
-    await makeDirectoryAsync(cacheDir)
-  }
+  if (!cacheDir) return
 
-  // We don't recreate these - the respective expo modules recreate them on
-  // demand the next time they run.
-  await Promise.all(
-    SYSTEM_MEDIA_CACHE_DIRS.map(dir =>
-      deleteAsync(joinPath(cacheDirectory!, dir), {idempotent: true}),
-    ),
-  )
+  for (const directory of [
+    cacheDir,
+    ...SYSTEM_MEDIA_CACHE_DIRS.map(name => new Directory(Paths.cache, name)),
+  ]) {
+    try {
+      if (directory.exists) directory.delete()
+    } catch (err) {
+      logger.warn('Failed to purge temporary image cache', {
+        safeMessage: err,
+        directory: directory.name,
+      })
+    }
+  }
 }

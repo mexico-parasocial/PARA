@@ -74,6 +74,7 @@ const ARROW_VISUAL_OFFSET = ARROW_SIZE / 1.25 // vibes-based, slightly off the t
 type TooltipContextType = {
   position: 'top' | 'bottom'
   color: TooltipColor
+  modal: boolean
   visible: boolean
   /** Whether the bubble is playing its exit animation before being removed. */
   closing: boolean
@@ -97,6 +98,7 @@ type TargetContextType = {
 const TooltipContext = createContext<TooltipContextType>({
   position: 'bottom',
   color: 'default',
+  modal: true,
   visible: false,
   closing: false,
   onClosed: () => {},
@@ -116,12 +118,14 @@ export function Outer({
   position = 'bottom',
   color = 'default',
   visible: requestVisible,
+  modal = true,
   onVisibleChange,
 }: {
   children: React.ReactNode
   position?: 'top' | 'bottom'
   color?: TooltipColor
   visible: boolean
+  modal?: boolean
   onVisibleChange: (visible: boolean) => void
 }) {
   /**
@@ -162,8 +166,16 @@ export function Outer({
   }, [])
 
   const ctx = useMemo(
-    () => ({position, color, visible, closing, onClosed, onVisibleChange}),
-    [position, color, visible, closing, onClosed, onVisibleChange],
+    () => ({
+      position,
+      color,
+      visible,
+      modal,
+      closing,
+      onClosed,
+      onVisibleChange,
+    }),
+    [position, color, visible, modal, closing, onClosed, onVisibleChange],
   )
   const targetCtx = useMemo(
     () => ({
@@ -240,7 +252,7 @@ export function Content({
   children: React.ReactNode
   label: string
 }) {
-  const {position, color, visible, closing, onClosed, onVisibleChange} =
+  const {position, color, visible, modal, closing, onClosed, onVisibleChange} =
     useContext(TooltipContext)
   const {targetMeasurements} = useContext(TargetContext)
   const isWithinProvider = !!useContext(TooltipProviderContext)
@@ -258,6 +270,7 @@ export function Content({
         label={label}
         position={position}
         color={color}
+        modal={modal}
         closing={closing}
         onClosed={onClosed}
         /*
@@ -277,6 +290,7 @@ function Bubble({
   label,
   position,
   color,
+  modal,
   closing,
   onClosed,
   requestClose,
@@ -286,6 +300,7 @@ function Bubble({
   label: string
   position: TooltipContextType['position']
   color: TooltipColor
+  modal: boolean
   closing: boolean
   onClosed: () => void
   requestClose: () => void
@@ -443,10 +458,11 @@ function Bubble({
       role="alert"
       accessibilityHint=""
       accessibilityLabel={label}
+      onAccessibilityEscape={requestCloseWrapped}
       // android
       importantForAccessibility={closing ? 'no-hide-descendants' : 'yes'}
       // ios
-      accessibilityViewIsModal={!closing}
+      accessibilityViewIsModal={modal && !closing}
       accessibilityElementsHidden={closing}
       style={[
         a.absolute,

@@ -14,7 +14,6 @@ import {getCurrentState, useOnAppStateChange} from '#/lib/appState'
 import {createPlaybackDurationTracker} from '#/lib/media/video/analytics'
 import {ErrorBoundary} from '#/view/com/util/ErrorBoundary'
 import {atoms as a, useTheme} from '#/alf'
-import {useIsWithinMessage} from '#/components/dms/MessageContext'
 import {useFullscreen} from '#/components/hooks/useFullscreen'
 import {ConstrainedImage} from '#/components/images/AutoSizedImage'
 import {MediaInsetBorder} from '#/components/MediaInsetBorder'
@@ -25,7 +24,6 @@ import {
   VideoNotFoundError,
 } from '#/components/Post/Embed/VideoEmbed/VideoEmbedInner/VideoEmbedInnerWeb'
 import {useAnalytics} from '#/analytics'
-import {IS_WEB_FIREFOX} from '#/env'
 import {type app} from '#/lexicons'
 import {useActiveVideoWeb} from './ActiveVideoWebContext'
 import * as VideoFallback from './VideoEmbedInner/VideoFallback'
@@ -107,7 +105,7 @@ export function VideoEmbed({
 
   useEffect(() => {
     if (!ref.current) return
-    if (isFullscreen && !IS_WEB_FIREFOX) return
+    if (isFullscreen) return
     const observer = new IntersectionObserver(
       entries => {
         const entry = entries[0]
@@ -282,12 +280,7 @@ export function VideoEmbed({
 const NearScreenContext = createContext(false)
 NearScreenContext.displayName = 'VideoNearScreenContext'
 
-/**
- * Renders a 100vh tall div and watches it with an IntersectionObserver to
- * send the position of the div when it's near the screen.
- *
- * IMPORTANT: ViewportObserver _must_ not be within a `overflow: hidden` container.
- */
+/** Tracks near-screen players even when a feed row clips its content. */
 function ViewportObserver({
   children,
   sendPosition,
@@ -300,27 +293,46 @@ function ViewportObserver({
   const ref = useRef<HTMLDivElement>(null)
   const [nearScreen, setNearScreen] = useState(false)
   const [isFullscreen] = useFullscreen()
-  const isWithinMessage = useIsWithinMessage()
-
-  // Send position when scrolling. This is done with an IntersectionObserver
-  // observing a div of 100vh height
   useEffect(() => {
-    if (!ref.current) return
-    if (isFullscreen && !IS_WEB_FIREFOX) return
+    const element = ref.current
+    // Fullscreen reflows the page behind the player. Pause so that reflow
+    // cannot cause the observer to unmount the fullscreen player.
+    if (!element || isFullscreen) return
     const observer = new IntersectionObserver(
-      entries => {
-        const entry = entries[0]
+      ([entry]) => {
         if (!entry) return
-        const position =
-          entry.boundingClientRect.y + entry.boundingClientRect.height / 2
-        sendPosition(position)
         setNearScreen(entry.isIntersecting)
+        const {y, height} = entry.boundingClientRect
+        sendPosition(y + height / 2)
       },
-      {threshold: Array.from({length: 101}, (_, i) => i / 100)},
+      {rootMargin: '50% 0px'},
     )
-    observer.observe(ref.current)
+    observer.observe(element)
     return () => observer.disconnect()
   }, [sendPosition, isFullscreen])
+
+  useEffect(() => {
+    if (!nearScreen || isFullscreen) return
+    let frame = 0
+    const schedule = () => {
+      if (frame) return
+      frame = requestAnimationFrame(() => {
+        frame = 0
+        const rect = ref.current?.getBoundingClientRect()
+        if (rect) sendPosition(rect.y + rect.height / 2)
+      })
+    }
+    document.addEventListener('scroll', schedule, {
+      capture: true,
+      passive: true,
+    })
+    window.addEventListener('resize', schedule, {passive: true})
+    return () => {
+      document.removeEventListener('scroll', schedule, true)
+      window.removeEventListener('resize', schedule)
+      if (frame) cancelAnimationFrame(frame)
+    }
+  }, [isFullscreen, nearScreen, sendPosition])
 
   // In case scrolling hasn't started yet, send up the position
   useEffect(() => {
@@ -332,33 +344,17 @@ function ViewportObserver({
   }, [isAnyViewActive, sendPosition])
 
   return (
-    <View style={[a.flex_1, a.flex_row]}>
+    <View
+      ref={ref as unknown as React.Ref<React.ComponentRef<typeof View>>}
+      style={[a.flex_1, a.flex_row]}>
       <NearScreenContext.Provider value={nearScreen}>
         {children}
       </NearScreenContext.Provider>
-      <div
-        ref={ref}
-        style={{
-          // Don't escape bounds when in a message
-          ...(isWithinMessage
-            ? {top: 0, height: '100%'}
-            : {top: 'calc(50% - 50vh)', height: '100vh'}),
-          position: 'absolute',
-          left: '50%',
-          width: 1,
-          pointerEvents: 'none',
-        }}
-      />
     </View>
   )
 }
 
-/**
- * Awkward data flow here, but we need to hide the video when it's not near the screen.
- * But also, ViewportObserver _must_ not be within a `overflow: hidden` container.
- * So we put it at the top level of the component tree here, then hide the children of
- * the auto-resizing container.
- */
+/** Mount the player when the containing embed is within the look-ahead area. */
 export const OnlyNearScreen = ({children}: {children: React.ReactNode}) => {
   const nearScreen = useContext(NearScreenContext)
 

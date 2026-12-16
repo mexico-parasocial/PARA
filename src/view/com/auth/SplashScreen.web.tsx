@@ -59,7 +59,7 @@ export const SplashScreen = ({
           }}
           onPress={onDismiss}>
           <TimesIcon
-            size={24}
+            size="lg"
             style={{
               color: String(t.atoms.text.color),
             }}

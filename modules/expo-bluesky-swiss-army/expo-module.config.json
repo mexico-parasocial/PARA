@@ -12,6 +12,7 @@
       "ExpoBlueskyVisibilityViewModule",
       "ExpoPlatformInfoModule",
       "ExpoBlueskyAppLinkModule",
+      "ExpoBlueskyInstagramStoryModule",
       "ExpoBlueskyWidgetInfoModule"
     ]
   },
@@ -23,6 +24,7 @@
       "expo.modules.blueskyswissarmy.platforminfo.ExpoPlatformInfoModule",
       "expo.modules.blueskyswissarmy.share.ExpoBlueskyShareModule",
       "expo.modules.blueskyswissarmy.applink.ExpoBlueskyAppLinkModule",
+      "expo.modules.blueskyswissarmy.instagramstory.ExpoBlueskyInstagramStoryModule",
       "expo.modules.blueskyswissarmy.widgetinfo.ExpoBlueskyWidgetInfoModule"
     ]
   }

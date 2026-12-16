@@ -42,6 +42,12 @@ import {IS_IOS, IS_WEB, IS_WEB_TOUCH_DEVICE} from '#/env'
 type TextInputInstance = React.ComponentRef<typeof TextInput>
 type ViewInstance = React.ComponentRef<typeof View>
 
+const facetsWithEmoji = {
+  ...facets,
+  emoji: /(^|\s|\():([a-zA-Z0-9_+-]+):/g,
+}
+const emojiShortcode = /^[a-zA-Z0-9_+-]*$/
+
 export type SubmitRequest =
   | {
       platform: 'web'
@@ -135,7 +141,7 @@ export function Composer({
           tag: facets.tag,
           url: facets.url,
         }
-      : facets,
+      : facetsWithEmoji,
   })
   const sift = useSift({
     offset: a.p_sm.padding,
@@ -201,8 +207,12 @@ export function Composer({
   }
   useEffect(() => {
     const offActiveFacet = tapper.on('activeFacet', facet => {
-      setActiveFacet(facet)
-      callbackRefs.current.onActiveFacetOuter?.(facet)
+      const active =
+        facet?.type === 'emoji' && !emojiShortcode.test(facet.value)
+          ? null
+          : facet
+      setActiveFacet(active)
+      callbackRefs.current.onActiveFacetOuter?.(active)
     })
     const offFacetCommitted = tapper.on('facetCommitted', facet => {
       callbackRefs.current.onFacetCommittedOuter?.(facet)

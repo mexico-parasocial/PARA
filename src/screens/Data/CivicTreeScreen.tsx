@@ -54,6 +54,7 @@ import {NewCollectionDialog} from '#/features/personalCivicTree/components/NewCo
 import {PersonalCivicTreeCards} from '#/features/personalCivicTree/components/PersonalCivicTreeCards'
 import {PersonalTreeUnconnectedNotice} from '#/features/personalCivicTree/components/PersonalTreeLegend'
 import {PersonalTreeNodeSheet} from '#/features/personalCivicTree/components/PersonalTreeNodeSheet'
+import {SpaceBackups} from '#/features/personalCivicTree/components/SpaceBackups'
 import {buildPersonalTreeGraph} from '#/features/personalCivicTree/graph'
 import {matchesCivicTreeSearch} from '#/features/personalCivicTree/map'
 
@@ -393,6 +394,7 @@ function CivicTreeInner({
               a.gap_sm,
             ]}>
             <CivicTreeViewSwitch value={viewMode} onChange={setViewMode} />
+            <SpaceBackups />
             {gtMobile && collections.length > 0 ? (
               <Button
                 label={_(msg`Add item`)}

@@ -6,6 +6,18 @@ describe('native linking actions', () => {
     expect(LINKING.prefixes).toContain('para://')
   })
 
+  it('passes the requested Storybook page through a native deep link', () => {
+    expect(
+      getNavigationActionFromPath('/sys/debug?story=shared-preferences'),
+    ).toMatchObject({
+      type: 'NAVIGATE',
+      payload: {
+        name: 'HomeTab',
+        params: {screen: 'Debug', params: {story: 'shared-preferences'}},
+      },
+    })
+  })
+
   it.each([
     ['/data', 'DataTab', 'Data'],
     ['/notifications', 'NotificationsTab', 'Notifications'],

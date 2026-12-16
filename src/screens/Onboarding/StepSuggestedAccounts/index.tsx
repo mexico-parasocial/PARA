@@ -95,7 +95,7 @@ export function StepSuggestedAccounts() {
   const isEmpty =
     !isLoading && suggestedUsers && suggestedUsers.actors.length === 0
   const suggestedUsersRecId = hasSuggestedUsersRecId(suggestedUsers)
-    ? suggestedUsers.recId
+    ? String(suggestedUsers.recId)
     : undefined
 
   const followableDids =
@@ -459,7 +459,7 @@ function SuggestedProfileCard({
                 {
                   logContext: 'Onboarding',
                   location: 'Card',
-                  recId,
+                  recId: recId == null ? undefined : String(recId),
                   position,
                   suggestedDid: profile.did,
                   category,

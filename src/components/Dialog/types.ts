@@ -57,6 +57,7 @@ export type DialogContextProps = {
   isWithinDialog: boolean
   isHeightConstrained: boolean
   shouldMeasureContentHeight: boolean
+  setContentScrollViewTag?: (tag: number | undefined) => void
   setDesiredContentHeight: React.Dispatch<
     React.SetStateAction<number | undefined>
   >

@@ -1,5 +1,12 @@
 # react-native-keyboard-controller@1.22.7.patch
 
+PARA now backports [upstream PR #1802](https://github.com/kirillzyusko/react-native-keyboard-controller/pull/1802).
+The keyboard handler reports the current height and progress on the UI thread
+when it registers. An opening event also updates the final height when the
+handler missed the start event. Metro consumes the patched source entry point.
+
+The notes and device results below describe the patch this replaces.
+
 ## Stop the KeyboardAvoidingView initial state from clobbering keyboard events
 
 Upstream PR: https://github.com/kirillzyusko/react-native-keyboard-controller/pull/1685

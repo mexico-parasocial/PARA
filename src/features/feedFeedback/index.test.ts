@@ -3,6 +3,7 @@ import {act, renderHook} from '@testing-library/react-native'
 
 import {PROD_FEEDS} from '#/lib/constants'
 import {type FeedSourceFeedInfo} from '#/state/queries/feed'
+import {useAtmosphereFeedback} from '#/screens/Atmosphere/feedback'
 import {app} from '#/lexicons'
 import {useFeedFeedback} from './index'
 
@@ -18,6 +19,7 @@ function unspeccedInteraction(interaction: app.bsky.feed.defs.Interaction) {
 }
 
 const mockCall = jest.fn((..._args: unknown[]) => Promise.resolve())
+let mockHasSession = true
 const mockAnalytics = {
   logger: {
     useChild: () => ({debug: () => {}}),
@@ -27,6 +29,7 @@ const mockAnalytics = {
 }
 
 jest.mock('#/state/session', () => ({
+  useSession: () => ({hasSession: mockHasSession}),
   useAppviewClient: () => ({
     call: (...args: unknown[]) => mockCall(...args),
   }),
@@ -63,6 +66,66 @@ function feed(uri: string, did: string) {
 beforeEach(() => {
   jest.useFakeTimers()
   mockCall.mockClear()
+  mockHasSession = true
+})
+
+describe('Atmosphere recommendation feedback', () => {
+  const requestId = '18446744073709551615'
+  const articleUri = 'at://did:web:example.com/site.standard.document/one'
+  const article = {associatedRefs: [{uri: POST_URI}, {uri: articleUri}]}
+
+  it('sends the record and request ID to the articles generator', () => {
+    const {result} = renderHook(() =>
+      useAtmosphereFeedback('articles', requestId),
+    )
+    act(() => {
+      result.current(
+        article,
+        'site.standard.document',
+      )?.('app.bsky.feed.defs#requestMore')
+      jest.advanceTimersByTime(10e3)
+    })
+
+    expect(mockCall).toHaveBeenCalledWith(
+      app.bsky.feed.sendInteractions,
+      {
+        feed: PROD_FEEDS.find(uri =>
+          uri.endsWith('/atmosphere-articles'),
+        )?.slice('feedgen|'.length),
+        interactions: [
+          {
+            item: articleUri,
+            reqId: requestId,
+            event: 'app.bsky.feed.defs#requestMore',
+            viewContext: 'feed',
+          },
+        ],
+      },
+      {service: 'did:web:discover.bsky.app#bsky_fg'},
+    )
+  })
+
+  it('requires a signed-in viewer, a request ID, and an unambiguous record', () => {
+    const {result, rerender} = renderHook(
+      ({reqId}: {reqId?: string}) => useAtmosphereFeedback('articles', reqId),
+      {initialProps: {reqId: undefined}},
+    )
+    expect(result.current(article, 'site.standard.document')).toBeUndefined()
+
+    mockHasSession = false
+    rerender({reqId: requestId})
+    expect(result.current(article, 'site.standard.document')).toBeUndefined()
+
+    mockHasSession = true
+    rerender({reqId: requestId})
+    expect(
+      result.current(
+        {associatedRefs: [{uri: articleUri}, {uri: `${articleUri}-another`}]},
+        'site.standard.document',
+      ),
+    ).toBeUndefined()
+    expect(mockCall).not.toHaveBeenCalled()
+  })
 })
 afterEach(() => {
   jest.useRealTimers()

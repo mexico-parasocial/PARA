@@ -3,20 +3,25 @@ import {useLingui} from '@lingui/react/macro'
 
 import {type AtmospherePhotoCardData} from '#/screens/Atmosphere/data/exploreData'
 import {atoms as a} from '#/alf'
+import {type app} from '#/lexicons'
+import {type RecommendationFeedback} from '../feedback'
 import {ExploreGallery} from './ExploreGallery'
 import {ExploreSectionHeader} from './ExploreSectionHeader'
 import {PhotoCard} from './PhotoCard'
 import {PhotoDialogCard} from './PhotoDialog'
-import {type app} from '#/lexicons'
 
 const CARD_WIDTH = 225
 
 export function FeaturedPhotos({
   photos,
   galleries,
+  getFeedback,
 }: {
   photos: AtmospherePhotoCardData[]
   galleries?: ReadonlyMap<string, app.bsky.embed.external.ViewGallery>
+  getFeedback?: (
+    gallery: app.bsky.embed.external.ViewGallery,
+  ) => RecommendationFeedback | undefined
 }) {
   const {t: l} = useLingui()
 
@@ -38,6 +43,7 @@ export function FeaturedPhotos({
                   photo={photo}
                   gallery={gallery}
                   galleryFocus={galleryFocus}
+                  sendFeedback={getFeedback?.(gallery)}
                 />
               ) : (
                 <PhotoCard photo={photo} galleryFocus={galleryFocus} />

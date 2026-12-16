@@ -1592,8 +1592,8 @@ msgstr "Anyadir"
 
 #. placeholder {0}: 8 - items.length
 #: src/screens/StarterPack/Wizard/index.tsx:605
-msgid "Add {0} more to continue"
-msgstr "Anyadir-ne {0} mas pa continar"
+msgid "{0, plural, one {Add # more to continue} other {Add # more to continue}}"
+msgstr "{0, plural, other {Anyadir-ne # mas pa continar}}"
 
 #: src/components/StarterPack/Wizard/WizardListCard.tsx:62
 msgid "Add {displayName} to Starter Pack"

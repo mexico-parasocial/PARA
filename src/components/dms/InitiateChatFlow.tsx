@@ -39,6 +39,7 @@ import {
   type ConvoWithDetails,
   parseConvoView,
 } from '#/components/dms/util'
+import {useGroupChatSearch} from '#/components/dms/useGroupChatSearch'
 import * as TextField from '#/components/forms/TextField'
 import * as Toggle from '#/components/forms/Toggle'
 import {
@@ -287,6 +288,14 @@ export function InitiateChatFlow({
     isError,
     isFetching,
   } = useActorAutocompleteQuery(searchText, true, 12)
+  const {groups: matchedGroups, isLoading: isGroupSearchLoading} =
+    useGroupChatSearch(
+      searchText,
+      showRecentConvos &&
+        chatState === ChatState.NEW_CHAT &&
+        Boolean(onSelectExistingChat),
+      isFetching,
+    )
   const {data: follows} = useProfileFollowsQuery(currentAccount?.did)
 
   const newGroupChatTitle = l`New group chat`
@@ -346,6 +355,13 @@ export function InitiateChatFlow({
           _items = _items.sort(compareByMessageDeclaration)
         }
       }
+      _items.unshift(
+        ...matchedGroups.map(convo => ({
+          type: 'existingChat' as const,
+          key: convo.view.id,
+          convo,
+        })),
+      )
     } else {
       const placeholders: Item[] = Array(10)
         .fill(0)
@@ -451,6 +467,7 @@ export function InitiateChatFlow({
       return true
     })
   }, [
+    matchedGroups,
     isError,
     chatState,
     convos,
@@ -465,7 +482,13 @@ export function InitiateChatFlow({
     sortByMessageDeclaration,
   ])
 
-  if (searchText && !isFetching && !items.length && !isError) {
+  if (
+    searchText &&
+    !isFetching &&
+    !isGroupSearchLoading &&
+    !items.length &&
+    !isError
+  ) {
     items.push({type: 'empty', key: 'empty', message: l`No results`})
   }
 

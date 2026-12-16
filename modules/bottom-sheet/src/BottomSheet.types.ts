@@ -71,6 +71,8 @@ export interface BottomSheetViewProps {
   maxHeight?: number
   /** Intrinsic content height used to size the sheet when its viewport is constrained. */
   desiredContentHeight?: number
+  /** React tag for the ScrollView that determines this iOS sheet's natural height. */
+  contentScrollViewTag?: number
 
   onAttemptDismiss?: (event: BottomSheetAttemptDismissEvent) => void
   onSnapPointChange?: (event: BottomSheetSnapPointChangeEvent) => void

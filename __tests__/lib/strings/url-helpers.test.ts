@@ -6,6 +6,7 @@ import {
   isTrustedUrl,
   linkRequiresWarning,
   splitApexDomain,
+  parsePostAtUri,
 } from '../../../src/lib/strings/url-helpers'
 
 describe('linkRequiresWarning', () => {
@@ -221,5 +222,21 @@ describe('getChatInviteCodeFromUrl', () => {
 
   it.each(cases)('given input %p, returns %p', (input, expected) => {
     expect(getChatInviteCodeFromUrl(input)).toEqual(expected)
+  })
+})
+
+describe('parsePostAtUri', () => {
+  it('accepts a post record in an at-uri compose intent', () => {
+    const uri = 'at://did:plc:abc/app.bsky.feed.post/record'
+    expect(parsePostAtUri(uri)).toBe(uri)
+  })
+
+  it.each([
+    'https://example.com/app.bsky.feed.post/record',
+    'at://did:plc:abc/app.bsky.feed.post',
+    'at://did:plc:abc/app.bsky.feed.generator/record',
+    'at://did:plc:abc/app.bsky.feed.post/record#fragment',
+  ])('ignores invalid post references (%s)', uri => {
+    expect(parsePostAtUri(uri)).toBeUndefined()
   })
 })

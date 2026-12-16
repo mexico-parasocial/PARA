@@ -5,10 +5,10 @@ import {LinearGradient} from 'expo-linear-gradient'
 import {Trans, useLingui} from '@lingui/react/macro'
 
 import {type AtmosphereAppCardData} from '#/screens/Atmosphere/data/exploreData'
-import {atoms as a, utils} from '#/alf'
 import {AtmosphereMetricsContext} from '#/screens/Atmosphere/metrics'
-import {isModifiedClickEvent, Link} from '#/components/Link'
+import {atoms as a, utils} from '#/alf'
 import * as Dialog from '#/components/Dialog'
+import {isModifiedClickEvent, Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
 
 export function AppCard({app}: {app: AtmosphereAppCardData}) {
@@ -16,6 +16,16 @@ export function AppCard({app}: {app: AtmosphereAppCardData}) {
   const {t: l} = useLingui()
   const control = Dialog.useDialogControl()
   const hasWebsite = app.href.startsWith('https://')
+  function logPress(
+    destination:
+      'appDialog' | 'external' | 'appStore' | 'googlePlay' | 'profile',
+  ) {
+    metric?.('atmosphere:app:press', {
+      appProfileDid: app.profile?.did,
+      appUrl: app.href,
+      destination,
+    })
+  }
 
   return (
     <View
@@ -49,15 +59,13 @@ export function AppCard({app}: {app: AtmosphereAppCardData}) {
       <Link
         to={app.href}
         onPress={event => {
-          metric?.('atmosphere:content:press', {
-            tab: 'explore',
-            collection: 'atmosphereApp',
-          })
           if (!isModifiedClickEvent(event)) {
+            logPress('appDialog')
             event.preventDefault()
             control.open()
             return false
           }
+          logPress('external')
         }}
         label={l`About ${app.title}`}
         accessibilityHint=""
@@ -104,7 +112,11 @@ export function AppCard({app}: {app: AtmosphereAppCardData}) {
             <Text style={[a.text_xl, a.font_bold]}>{app.title}</Text>
             {app.description ? <Text>{app.description}</Text> : null}
             {hasWebsite ? (
-              <Link to={app.href} label={l`Open ${app.title}`} preferNativeApp>
+              <Link
+                to={app.href}
+                label={l`Open ${app.title}`}
+                onPress={() => logPress('external')}
+                preferNativeApp>
                 <Text>
                   <Trans>Open website</Trans>
                 </Text>
@@ -114,6 +126,7 @@ export function AppCard({app}: {app: AtmosphereAppCardData}) {
               <Link
                 to={app.appStoreUrl}
                 label={l`Open App Store listing`}
+                onPress={() => logPress('appStore')}
                 preferNativeApp>
                 <Text>
                   <Trans>App Store</Trans>
@@ -124,6 +137,7 @@ export function AppCard({app}: {app: AtmosphereAppCardData}) {
               <Link
                 to={app.googlePlayUrl}
                 label={l`Open Google Play listing`}
+                onPress={() => logPress('googlePlay')}
                 preferNativeApp>
                 <Text>
                   <Trans>Google Play</Trans>
@@ -134,7 +148,10 @@ export function AppCard({app}: {app: AtmosphereAppCardData}) {
               <Link
                 to={{screen: 'Profile', params: {name: app.profile.did}}}
                 label={l`View profile for ${app.title}`}
-                onPress={() => control.close()}>
+                onPress={() => {
+                  logPress('profile')
+                  control.close()
+                }}>
                 <Text>
                   <Trans>View profile</Trans>
                 </Text>

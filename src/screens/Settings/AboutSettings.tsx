@@ -1,6 +1,6 @@
 import {Platform} from 'react-native'
 import {setStringAsync} from 'expo-clipboard'
-import * as FileSystem from 'expo-file-system/legacy'
+import {Paths} from 'expo-file-system'
 import {Image} from 'expo-image'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
@@ -9,7 +9,9 @@ import {type NativeStackScreenProps} from '@react-navigation/native-stack'
 import {useMutation} from '@tanstack/react-query'
 
 import {STATUS_PAGE_URL, webLinks} from '#/lib/constants'
+import {purgeCompressedVideos} from '#/lib/media/video/cleanup'
 import {type CommonNavigatorParams} from '#/lib/routes/types'
+import {purgeTemporaryImageFiles} from '#/state/gallery'
 import * as SettingsList from '#/screens/Settings/components/SettingsList'
 import {Atom_Stroke2_Corner0_Rounded as AtomIcon} from '#/components/icons/Atom'
 import {BroomSparkle_Stroke2_Corner2_Rounded as BroomSparkleIcon} from '#/components/icons/BroomSparkle'
@@ -40,11 +42,11 @@ export function AboutSettingsScreen({}: Props) {
   const {mutate: onClearImageCache, isPending: isClearingImageCache} =
     useMutation({
       mutationFn: async () => {
-        const freeSpaceBefore = await FileSystem.getFreeDiskStorageAsync()
+        const freeSpaceBefore = IS_ANDROID ? Paths.availableDiskSpace : 0
+        purgeCompressedVideos()
+        purgeTemporaryImageFiles()
         await Image.clearDiskCache()
-        const freeSpaceAfter = await FileSystem.getFreeDiskStorageAsync()
-        const spaceDiff = freeSpaceBefore - freeSpaceAfter
-        return spaceDiff * -1
+        return IS_ANDROID ? Paths.availableDiskSpace - freeSpaceBefore : 0
       },
       onSuccess: sizeDiffBytes => {
         if (IS_ANDROID) {

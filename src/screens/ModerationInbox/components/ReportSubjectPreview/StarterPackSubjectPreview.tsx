@@ -15,12 +15,14 @@ import {PreviewContent} from './PreviewContent'
 export function StarterPackSubjectPreview({
   report,
   uri,
+  allowRecordSnapshot = false,
 }: {
   report: Pick<
     tools.ozone.inbox.getReport.$OutputBody['report'],
     'subject' | 'record'
   >
   uri: AtUri
+  allowRecordSnapshot?: boolean
 }) {
   const {i18n, t: l} = useLingui()
   const query = useStarterPackQuery({uri: uri.toString()})
@@ -46,8 +48,8 @@ export function StarterPackSubjectPreview({
   const contentModeration = new ModerationDecision()
   contentModeration.setDid(uri.host)
   contentModeration.setIsMe(uri.host === moderationOpts?.userDid)
-  if (starterPack && moderationOpts) {
-    for (const label of starterPack.labels ?? []) {
+  if (query.data && moderationOpts) {
+    for (const label of query.data.labels ?? []) {
       contentModeration.addLabel('content', label, moderationOpts)
     }
   }
@@ -55,7 +57,13 @@ export function StarterPackSubjectPreview({
     contentModeration,
     creatorModeration,
   )
-  const available = !!starterPack && !!record && !!moderationOpts
+  const canOpen = !!starterPack && !!record && !!moderationOpts
+  const available =
+    canOpen ||
+    (allowRecordSnapshot &&
+      !!record &&
+      !!creatorModeration &&
+      !moderation?.ui('contentList').filter)
   const name = available ? sanitizeDisplayName(record.name) : undefined
   const title = name ? l`Starter Pack “${name}”` : l`Starter Pack`
   const accountCount = starterPack?.list?.listItemCount ?? 0
@@ -113,7 +121,7 @@ export function StarterPackSubjectPreview({
       moderation={moderation.ui('contentView')}
       metadataText={metadataText}
       to={
-        available
+        canOpen
           ? {screen: 'StarterPack', params: {name: uri.host, rkey: uri.rkey}}
           : undefined
       }

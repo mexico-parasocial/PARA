@@ -10,27 +10,28 @@ import {useQueryClient} from '@tanstack/react-query'
 
 import {makeProfileLink} from '#/lib/routes/links'
 import {type PlatformNavigationProp} from '#/lib/routes/types'
-import {precachePost} from '#/state/queries/post'
-import {useRequireAuth, useSession} from '#/state/session'
-import {useDialogControl} from '#/components/Dialog'
-import {Button, ButtonText} from '#/components/Button'
-import {ShareSheet} from '#/components/ShareDialog/ShareSheet'
-import {Text} from '#/components/Typography'
-import {IS_NATIVE} from '#/env'
 import {shareUrl} from '#/lib/sharing'
 import {toShareUrl} from '#/lib/strings/url-helpers'
 import {type Shadow} from '#/state/cache/post-shadow'
-import {useFeedFeedbackContext} from '#/features/feedFeedback'
+import {precachePost} from '#/state/queries/post'
+import {useRequireAuth, useSession} from '#/state/session'
 import {EventStopper} from '#/view/com/util/EventStopper'
 import {native} from '#/alf'
+import {Button, ButtonText} from '#/components/Button'
+import {useDialogControl} from '#/components/Dialog'
 import {ArrowShareRight_Stroke2_Corner2_Rounded as ArrowShareRightIcon} from '#/components/icons/ArrowShareRight'
 import * as Menu from '#/components/Menu'
 import {useMenuControl} from '#/components/Menu'
+import {ShareSheet} from '#/components/ShareDialog/ShareSheet'
+import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
+import {IS_NATIVE} from '#/env'
+import {useFeedFeedbackContext} from '#/features/feedFeedback'
 import {type app} from '#/lexicons'
 import {usePostBookmark} from '../BookmarkButton'
 import {PostControlButton, PostControlButtonIcon} from '../PostControlButton'
 import {ShareMenuItems} from './ShareMenuItems'
+import {canSharePostImage, SharePostImageDialog} from './SharePostImageDialog'
 
 let ShareMenuButton = ({
   testID,
@@ -138,6 +139,7 @@ let ShareMenuButton = ({
           <PostShareSheet
             control={shareControl}
             post={post}
+            record={record}
             logContext={logContext}
           />
         )}
@@ -186,10 +188,12 @@ export {ShareMenuButton}
 function PostShareSheet({
   control,
   post,
+  record,
   logContext,
 }: {
   control: ReturnType<typeof useDialogControl>
   post: Shadow<app.bsky.feed.defs.PostView>
+  record: app.bsky.feed.post.Main
   logContext: 'FeedItem' | 'PostThreadItem' | 'Post' | 'ImmersiveVideo'
 }) {
   const {t: l} = useLinguiMacro()
@@ -200,46 +204,58 @@ function PostShareSheet({
   const requireAuth = useRequireAuth()
   const {isBookmarked, toggleBookmark} = usePostBookmark({post, logContext})
   const href = makeProfileLink(post.author, 'post', new AtUri(post.uri).rkey)
+  const imageControl = useDialogControl()
+  const shareImage = canSharePostImage(post, record)
   return (
-    <ShareSheet
-      control={control}
-      url={toShareUrl(href)}
-      title={l`Post by ${post.author.displayName || post.author.handle}`}
-      onSelectPostChat={conversation => {
-        precachePost(queryClient, post.uri, post)
-        navigation.navigate('MessagesConversation', {
-          conversation,
-          embed: post.uri,
-        })
-      }}
-      onNativeShareResult={result =>
-        ax.metric('share:nativeShare:result', {
-          uri: post.uri,
-          authorDid: post.author.did,
-          entryPoint: 'ShareMenu',
-          ...result,
-        })
-      }>
-      {post.author.labels?.some(
-        label => label.val === '!no-unauthenticated',
-      ) ? (
-        <Text>
-          <Trans>This post is only visible to logged-in users.</Trans>
-        </Text>
-      ) : null}
-      {hasSession ? (
-        <Button
-          label={isBookmarked ? l`Remove from saved posts` : l`Save post`}
-          onPress={() => requireAuth(toggleBookmark)}>
-          <ButtonText>
-            {isBookmarked ? (
-              <Trans>Remove from saved posts</Trans>
-            ) : (
-              <Trans>Save post</Trans>
-            )}
-          </ButtonText>
-        </Button>
-      ) : null}
-    </ShareSheet>
+    <>
+      <ShareSheet
+        control={control}
+        onShareImage={shareImage ? () => imageControl.open() : undefined}
+        url={toShareUrl(href)}
+        title={l`Post by ${post.author.displayName || post.author.handle}`}
+        onSelectPostChat={conversation => {
+          precachePost(queryClient, post.uri, post)
+          navigation.navigate('MessagesConversation', {
+            conversation,
+            embed: post.uri,
+          })
+        }}
+        onNativeShareResult={result =>
+          ax.metric('share:nativeShare:result', {
+            uri: post.uri,
+            authorDid: post.author.did,
+            entryPoint: 'ShareMenu',
+            ...result,
+          })
+        }>
+        {post.author.labels?.some(
+          label => label.val === '!no-unauthenticated',
+        ) ? (
+          <Text>
+            <Trans>This post is only visible to logged-in users.</Trans>
+          </Text>
+        ) : null}
+        {hasSession ? (
+          <Button
+            label={isBookmarked ? l`Remove from saved posts` : l`Save post`}
+            onPress={() => requireAuth(toggleBookmark)}>
+            <ButtonText>
+              {isBookmarked ? (
+                <Trans>Remove from saved posts</Trans>
+              ) : (
+                <Trans>Save post</Trans>
+              )}
+            </ButtonText>
+          </Button>
+        ) : null}
+      </ShareSheet>
+      {shareImage && (
+        <SharePostImageDialog
+          post={post}
+          record={record}
+          control={imageControl}
+        />
+      )}
+    </>
   )
 }

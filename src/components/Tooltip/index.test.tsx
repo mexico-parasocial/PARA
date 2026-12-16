@@ -53,10 +53,21 @@ jest.mock('#/state/global-gesture-events', () => ({
     children,
 }))
 
-function Fixture({visible}: {visible: boolean}) {
+function Fixture({
+  visible,
+  modal,
+  onVisibleChange = () => {},
+}: {
+  visible: boolean
+  modal?: boolean
+  onVisibleChange?: (visible: boolean) => void
+}) {
   return (
     <Portal.Provider>
-      <Tooltip.Outer visible={visible} onVisibleChange={() => {}}>
+      <Tooltip.Outer
+        visible={visible}
+        modal={modal}
+        onVisibleChange={onVisibleChange}>
         <Tooltip.Target>
           <Text>Target</Text>
         </Tooltip.Target>
@@ -69,14 +80,16 @@ function Fixture({visible}: {visible: boolean}) {
   )
 }
 
-function setup() {
-  const result = render(<Fixture visible={false} />)
+function setup(
+  props: Omit<React.ComponentProps<typeof Fixture>, 'visible'> = {},
+) {
+  const result = render(<Fixture {...props} visible={false} />)
   const target = result.UNSAFE_getByType(Tooltip.Target).findByType(View)
   jest
     .spyOn(target.instance as React.ComponentRef<typeof View>, 'measure')
     .mockImplementation(callback => callback(0, 0, 100, 20, 40, 100))
   fireEvent(target, 'layout', {nativeEvent: {layout: {width: 100, height: 20}}})
-  result.rerender(<Fixture visible />)
+  result.rerender(<Fixture {...props} visible />)
   expect(result.getByLabelText('Explanation')).toBeTruthy()
   return result
 }
@@ -113,4 +126,13 @@ it('ignores a queued close completion after reopening', () => {
   result.rerender(<Fixture visible />)
   act(() => mockCompletions.forEach(callback => callback()))
   expect(result.getByLabelText('Explanation')).toBeTruthy()
+})
+
+it('allows VoiceOver to leave a nonmodal bubble and dismiss it', () => {
+  const onVisibleChange = jest.fn()
+  const result = setup({modal: false, onVisibleChange})
+  const bubble = result.getByLabelText('Explanation')
+  expect(bubble).toHaveProp('accessibilityViewIsModal', false)
+  fireEvent(bubble, 'accessibilityEscape')
+  expect(onVisibleChange).toHaveBeenCalledWith(false)
 })

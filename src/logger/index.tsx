@@ -108,8 +108,12 @@ export class Logger {
       statsig?: boolean
     } = {statsig: true},
   ) {
+    // Metric payloads may have their own type field. Do not treat it as a
+    // Sentry breadcrumb category.
+    const {type, ...fields} = metadata as Record<string, unknown>
+    const details = type === undefined ? fields : {...fields, metricType: type}
     for (const transport of this.transports) {
-      transport(LogLevel.Info, LogContext.Metric, event, metadata, Date.now())
+      transport(LogLevel.Info, LogContext.Metric, event, details, Date.now())
     }
   }
 

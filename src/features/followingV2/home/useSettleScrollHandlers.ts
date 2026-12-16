@@ -43,11 +43,15 @@ export function useSettleScrollHandlers(
     onMomentumEnd: onMomentumEndInner,
   } = inner
   const isAtTop = useSharedValue(true)
-  const onBeginDragJS = useNonReactiveCallback(handlers?.onBeginDrag)
-  const onEndDragJS = useNonReactiveCallback(handlers?.onEndDrag)
-  const onMomentumEndJS = useNonReactiveCallback(handlers?.onMomentumEnd)
-  const onLeaveTopJS = useNonReactiveCallback(handlers?.onLeaveTop)
-  const onReachTopJS = useNonReactiveCallback(handlers?.onReachTop)
+  const onBeginDragJS = useNonReactiveCallback(() => handlers?.onBeginDrag())
+  const onEndDragJS = useNonReactiveCallback(
+    (offset: number, velocity: number) => handlers?.onEndDrag(offset, velocity),
+  )
+  const onMomentumEndJS = useNonReactiveCallback((offset: number) =>
+    handlers?.onMomentumEnd(offset),
+  )
+  const onLeaveTopJS = useNonReactiveCallback(() => handlers?.onLeaveTop())
+  const onReachTopJS = useNonReactiveCallback(() => handlers?.onReachTop())
 
   const onBeginDrag = useCallback(
     (e: ReanimatedScrollEvent, ctx: Record<string, unknown>) => {

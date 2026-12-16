@@ -15,7 +15,7 @@ import {Loader} from '#/components/Loader'
 import {ContentHider} from '#/components/moderation/ContentHider'
 import {PostAlerts} from '#/components/moderation/PostAlerts'
 import {Text} from '#/components/Typography'
-import {app, type tools} from '#/lexicons'
+import {app, com, type tools} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {postCidMatch} from './postCidMatch'
 
@@ -30,12 +30,14 @@ export function PostSubjectPreview({
   uri,
   subjectLabel,
   allowOwnRecordSnapshot = false,
+  allowReportRecordSnapshot = false,
 }: {
   report: Report
   enforcement?: tools.ozone.inbox.defs.EnforcementView
   uri: AtUri
   subjectLabel: string
   allowOwnRecordSnapshot?: boolean
+  allowReportRecordSnapshot?: boolean
 }) {
   const t = useTheme()
   const {i18n, t: l} = useLingui()
@@ -47,6 +49,9 @@ export function PostSubjectPreview({
     'cid' in report.subject &&
     postCidMatch(postQuery.data, report.subject.cid)
   const post = cidMatch ? postQuery.data : undefined
+  const {data: snapshotAuthor, isPending: authorPending} = useProfileQuery({
+    did: allowReportRecordSnapshot && !post ? uri.host : undefined,
+  })
   // A blob match identifies the current media, not the original post text.
   const record =
     cidMatch === 'embed' &&
@@ -58,10 +63,8 @@ export function PostSubjectPreview({
         : post && bsky.matches(app.bsky.feed.post, post.record, {strict: false})
           ? post.record
           : undefined
-  /*
-   * Ozone can return the owner's removed record even when appview cannot.
-   * Report previews still require a live, moderated post with the same CID.
-   */
+  // An authenticated report can have a snapshot even when AppView no longer
+  // has the matching revision. Require the author to evaluate viewer blocks.
   const canUseSnapshot =
     allowOwnRecordSnapshot &&
     hasSession &&
@@ -82,6 +85,47 @@ export function PostSubjectPreview({
       : undefined
   const moderation =
     post && moderationOpts ? moderatePost(post, moderationOpts) : undefined
+  const selfLabels = bsky.matches(
+    com.atproto.label.defs.selfLabels,
+    record?.labels,
+  )
+    ? record.labels.values
+    : []
+  const snapshotDecision =
+    !post &&
+    allowReportRecordSnapshot &&
+    record &&
+    snapshotAuthor &&
+    moderationOpts &&
+    bsky.matches(com.atproto.repo.strongRef, report.subject)
+      ? moderatePost(
+          {
+            uri: report.subject.uri,
+            cid: report.subject.cid,
+            author: {
+              ...snapshotAuthor,
+              $type: 'app.bsky.actor.defs#profileViewBasic',
+            },
+            record,
+            indexedAt: record.createdAt,
+            labels: [
+              ...(postQuery.data?.uri === report.subject.uri
+                ? (postQuery.data.labels ?? [])
+                : []),
+              ...selfLabels.map(({val}) => ({
+                src: snapshotAuthor.did,
+                uri: uri.toString(),
+                val,
+                cts: record.createdAt,
+              })),
+            ],
+          },
+          moderationOpts,
+        )
+      : undefined
+  const snapshotModeration = snapshotDecision?.ui('contentList').filter
+    ? undefined
+    : snapshotDecision?.ui('contentView')
   const canOpenPost =
     post &&
     moderation &&
@@ -94,7 +138,13 @@ export function PostSubjectPreview({
         ? l`Reply to ${parentName}`
         : l`Reply`
       : subjectLabel
-  const isLoading = postQuery.isPending || (!!post && !moderationOpts)
+  const isLoading =
+    postQuery.isPending ||
+    (!!post && !moderationOpts) ||
+    (allowReportRecordSnapshot &&
+      !post &&
+      !!record &&
+      (authorPending || !moderationOpts))
   const text = record?.text ? (
     <Text emoji numberOfLines={2} style={[a.text_md]}>
       <Trans>“{record.text}”</Trans>
@@ -108,7 +158,8 @@ export function PostSubjectPreview({
       </Text>
       {isLoading ? (
         <Loader size="md" />
-      ) : record && ((post && moderation) || canUseSnapshot) ? (
+      ) : record &&
+        ((post && moderation) || snapshotModeration || canUseSnapshot) ? (
         <>
           {post && moderation ? (
             <ContentHider modui={moderation.ui('contentView')}>
@@ -119,6 +170,8 @@ export function PostSubjectPreview({
               />
               {text}
             </ContentHider>
+          ) : snapshotModeration ? (
+            <ContentHider modui={snapshotModeration}>{text}</ContentHider>
           ) : (
             text
           )}
@@ -133,7 +186,7 @@ export function PostSubjectPreview({
               {i18n.date(new Date(record.createdAt), {dateStyle: 'medium'})}
             </Trans>
           </Text>
-          {canOpenPost ? (
+          {canOpenPost && currentAccount?.status !== 'takendown' ? (
             <View style={[a.align_start]}>
               <Link
                 testID="moderationInboxOpenPost"

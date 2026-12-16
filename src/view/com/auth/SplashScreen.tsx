@@ -1,4 +1,3 @@
-import {useMemo} from 'react'
 import {Image as RNImage, View} from 'react-native'
 import Animated, {FadeIn, FadeOut} from 'react-native-reanimated'
 import {Image} from 'expo-image'
@@ -32,26 +31,6 @@ export const SplashScreen = ({
 
   const haptics = useHaptics()
 
-  const styles = useMemo(() => {
-    const logoFill = isDarkMode ? 'white' : t.palette.primary_700
-    return {
-      logoFill,
-      logoShadow: isDarkMode
-        ? [
-            t.atoms.shadow_md,
-            {
-              shadowColor: logoFill,
-              shadowOpacity: 0.5,
-              shadowOffset: {
-                width: 0,
-                height: 0,
-              },
-            },
-          ]
-        : [],
-    }
-  }, [t, isDarkMode])
-
   return (
     <>
       <Image
@@ -69,9 +48,8 @@ export const SplashScreen = ({
           <Logotype
             allowVariants={false}
             width={122}
-            fill={styles.logoFill}
+            fill={isDarkMode ? 'white' : t.palette.primary_700}
             variant="strong"
-            style={styles.logoShadow}
           />
         </View>
 
@@ -80,34 +58,21 @@ export const SplashScreen = ({
         <View
           testID="signinOrCreateAccount"
           style={[a.px_5xl, a.gap_md, a.pb_sm]}>
-          <View
-            style={[
-              t.atoms.shadow_md,
-              {
-                shadowOpacity: 0.1,
-                shadowOffset: {
-                  width: 0,
-                  height: 5,
-                },
-              },
-            ]}>
-            <Button
-              testID="createAccountButton"
-              onPress={() => {
-                onPressCreateAccount()
-                haptics.tap()
-              }}
-              label={_(msg`Create new account`)}
-              accessibilityHint={_(
-                msg`Opens flow to create a new PARA account`,
-              )}
-              size="large"
-              color={isDarkMode ? 'secondary_inverted' : 'secondary'}>
-              <ButtonText>
-                <Trans>Create account</Trans>
-              </ButtonText>
-            </Button>
-          </View>
+          <Button
+            testID="createAccountButton"
+            onPress={() => {
+              onPressCreateAccount()
+              haptics.tap()
+            }}
+            label={_(msg`Create new account`)}
+            accessibilityHint={_(msg`Opens flow to create a new PARA account`)}
+            style={t.atoms.shadow_md}
+            size="large"
+            color={isDarkMode ? 'secondary_inverted' : 'secondary'}>
+            <ButtonText>
+              <Trans>Create account</Trans>
+            </ButtonText>
+          </Button>
 
           <Button
             testID="signInButton"

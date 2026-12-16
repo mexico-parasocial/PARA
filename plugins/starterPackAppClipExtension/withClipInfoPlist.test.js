@@ -85,6 +85,15 @@ describe('App Clip orientations', () => {
     )
     expect(clip).not.toHaveProperty('UIBackgroundModes')
     expect(clip.UILaunchScreen).toEqual({})
+    expect(
+      clip.UIApplicationSceneManifest.UISceneConfigurations
+        .UIWindowSceneSessionRoleApplication,
+    ).toEqual([
+      {
+        UISceneConfigurationName: 'App Clip',
+        UISceneDelegateClassName: '$(PRODUCT_MODULE_NAME).SceneDelegate',
+      },
+    ])
     expect(clip.NSAppClip).toEqual({
       NSAppClipRequestEphemeralUserNotification: false,
       NSAppClipRequestLocationConfirmation: false,

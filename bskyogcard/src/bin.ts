@@ -24,6 +24,11 @@ async function main() {
   const stopMetrics = cluster.isWorker
     ? serveWorkerMetrics(card.registry)
     : () => {}
+  const shutdown = installShutdown(async () => {
+    stopMetrics()
+    await card.destroy()
+  })
+  card.onFatalError = () => shutdown(1)
   try {
     await card.start({serveMetrics: !cluster.isWorker})
   } catch (err) {
@@ -35,30 +40,31 @@ async function main() {
     {worker: workerSlot},
     `card service ${process.pid} is running`,
   )
-  installShutdown(async () => {
-    stopMetrics()
-    await card.destroy()
-  })
 }
+
 function installShutdown(destroy: () => Promise<void>) {
   let stopping = false
-  const shutdown = () => {
+  let exitCode = 0
+  const shutdown = (code = 0) => {
+    exitCode = Math.max(exitCode, code)
     if (stopping) return
     stopping = true
     void destroy().then(
       () => {
         httpLogger.info('card service is stopped')
-        if (cluster.isWorker) process.exit(0)
+        process.exitCode = exitCode
+        if (cluster.isWorker || exitCode !== 0) process.exit(exitCode)
       },
       err => {
         httpLogger.error({err}, 'card service shutdown failed')
         process.exitCode = 1
-        if (cluster.isWorker) process.exit(1)
+        if (cluster.isWorker || exitCode !== 0) process.exit(1)
       },
     )
   }
-  process.on('SIGTERM', shutdown)
-  process.on('SIGINT', shutdown)
+  process.on('SIGTERM', () => shutdown())
+  process.on('SIGINT', () => shutdown())
+  return shutdown
 }
 
 main().catch(err => {

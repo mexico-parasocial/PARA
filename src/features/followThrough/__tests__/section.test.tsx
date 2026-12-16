@@ -188,7 +188,7 @@ describe('compromiso detail', () => {
       data: item('uno', {
         updates: [
           {
-            uri: 'u1',
+            uri: 'at://did:plc:a/com.para.civic.followThroughUpdate/u1',
             author: 'did:plc:a',
             status: 'in_progress',
             progress: 20,
@@ -199,7 +199,7 @@ describe('compromiso detail', () => {
             createdAt: '2026-10-02T00:00:00.000Z',
           },
           {
-            uri: 'u2',
+            uri: 'at://did:plc:a/com.para.civic.followThroughUpdate/u2',
             author: 'did:plc:a',
             status: 'completed',
             progress: 100,
@@ -210,7 +210,7 @@ describe('compromiso detail', () => {
             createdAt: '2026-10-09T00:00:00.000Z',
           },
         ],
-      } as Partial<FollowThroughView>),
+      }),
     }
     renderSection()
     open()

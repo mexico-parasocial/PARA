@@ -1,4 +1,4 @@
-appId: xyz.blueskyweb.app
+appId: com.para.app
 ---
 - runScript:
     file: ../setupServer.js
@@ -12,12 +12,18 @@ appId: xyz.blueskyweb.app
     visible:
       id: 'viewHeaderHomeFeedPrefsBtn'
 
-- assertVisible:
-    id: 'storybookBtn'
-- tapOn:
-    id: 'storybookBtn'
-- tapOn:
-    id: 'sharedPrefsTestOpenBtn'
+- openLink: 'para://sys/debug?story=shared-preferences'
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: 'Open'
+          optional: true
+- extendedWaitUntil:
+    visible:
+      id: 'setStringBtn'
+    timeout: 60000
 - tapOn:
     id: 'setStringBtn'
 - assertVisible: 'Hello'

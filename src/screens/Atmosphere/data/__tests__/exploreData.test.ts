@@ -38,6 +38,29 @@ const image = {
 }
 
 describe('Atmosphere Explore response fixtures', () => {
+  it('maps total and viewer-specific publication subscriber counts', () => {
+    const data = parseData({
+      ...emptyData,
+      publications: {
+        items: [
+          {
+            ...fixtureData.publications.items[0],
+            view: {
+              ...fixtureData.publications.items[0].view,
+              subscriptionCount: 31,
+              viewer: {knownSubscriberCount: 2},
+            },
+          },
+        ],
+      },
+    })
+
+    expect(getAtmospherePublications(data)[0]).toMatchObject({
+      subscriptionCount: 31,
+      knownSubscriberCount: 2,
+    })
+  })
+
   it('validates a populated synthetic response with nested view metadata', () => {
     expect(fixtureData).toEqual(exploreResponseFixture)
     expect(fixtureData.articles.items[0].view.publisher).toMatchObject({

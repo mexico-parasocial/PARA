@@ -1,24 +1,14 @@
 import {Image as RNImage} from 'react-native'
 import uuid from 'react-native-uuid'
-import {
-  cacheDirectory,
-  copyAsync,
-  createDownloadResumable,
-  deleteAsync,
-  EncodingType,
-  getInfoAsync,
-  makeDirectoryAsync,
-  moveAsync,
-  StorageAccessFramework,
-  writeAsStringAsync,
-} from 'expo-file-system/legacy'
+import {Directory, EncodingType, File, Paths} from 'expo-file-system'
 import {manipulateAsync, SaveFormat} from 'expo-image-manipulator'
-import * as MediaLibrary from 'expo-media-library/legacy'
 import * as Sharing from 'expo-sharing'
 
 import {POST_IMG_MAX} from '#/lib/constants'
+import {isCancelledError} from '#/lib/strings/errors'
 import {logger} from '#/logger'
 import {IS_ANDROID, IS_IOS} from '#/env'
+import {Album, Asset} from './media-library'
 import {type PickerImage} from './picker.shared'
 import {type Dimensions} from './types'
 import {convertCdnPreset} from './util'
@@ -75,7 +65,7 @@ export async function downloadAndResize(opts: DownloadAndResizeOpts) {
   try {
     return await doResize(path, {maxSize: opts.maxSize})
   } finally {
-    void safeDeleteAsync(path)
+    safeDelete(path)
   }
 }
 
@@ -90,7 +80,7 @@ export async function shareImageModal({uri}: {uri: string}) {
     format: SaveFormat.JPEG,
     compress: 1.0,
   })
-  void safeDeleteAsync(downloadedPath)
+  safeDelete(downloadedPath)
   const imagePath = await moveToPermanentPath(jpegUri, '.jpg')
   await Sharing.shareAsync(imagePath, {
     mimeType: 'image/jpeg',
@@ -121,52 +111,19 @@ export async function saveImageToMediaLibrary({uri}: {uri: string}) {
       // android triggers an annoying permission prompt if you try and move an image
       // between albums. therefore, we need to either create the album with the image
       // as the starting image, or put it directly into the album
-      const album = await MediaLibrary.getAlbumAsync(ALBUM_NAME)
-      if (album) {
-        // try and migrate if needed
-        try {
-          if (await MediaLibrary.albumNeedsMigrationAsync(album)) {
-            await MediaLibrary.migrateAlbumIfNeededAsync(album)
-          }
-        } catch (err) {
-          logger.info('Attempted and failed to migrate album', {
-            safeMessage: err,
-          })
+      try {
+        const album = await Album.get(ALBUM_NAME)
+        if (album) {
+          await Asset.create(imagePath, album)
+        } else {
+          await Album.create(ALBUM_NAME, [imagePath])
         }
-
-        try {
-          // if album exists, put the image straight in there
-          await MediaLibrary.createAssetAsync(imagePath, album)
-        } catch (err) {
-          logger.info('Failed to create asset', {safeMessage: err})
-          // however, it's possible that we don't have write permission to the album
-          // try making a new one!
-          try {
-            await MediaLibrary.createAlbumAsync(
-              ALBUM_NAME,
-              undefined,
-              undefined,
-              imagePath,
-            )
-          } catch (err2) {
-            logger.info('Failed to create asset in a fresh album', {
-              safeMessage: err2,
-            })
-            // ... and if all else fails, just put it in DCIM
-            await MediaLibrary.createAssetAsync(imagePath)
-          }
-        }
-      } else {
-        // otherwise, create album with asset (albums must always have at least one asset)
-        await MediaLibrary.createAlbumAsync(
-          ALBUM_NAME,
-          undefined,
-          undefined,
-          imagePath,
-        )
+      } catch (error) {
+        logger.info('Failed to save into the PARA album', {safeMessage: error})
+        await Asset.create(imagePath)
       }
     } else {
-      await MediaLibrary.saveToLibraryAsync(imagePath)
+      await Asset.create(imagePath)
     }
   } catch (err) {
     logger.error(err instanceof Error ? err : String(err), {
@@ -174,7 +131,7 @@ export async function saveImageToMediaLibrary({uri}: {uri: string}) {
     })
     throw err
   } finally {
-    safeDeleteAsync(imagePath)
+    safeDelete(imagePath)
   }
 }
 
@@ -232,7 +189,7 @@ async function doResize(
 
     intermediateUris.push(resizeRes.uri)
 
-    const fileInfo = await getInfoAsync(resizeRes.uri)
+    const fileInfo = new File(resizeRes.uri)
     if (!fileInfo.exists) {
       throw new Error(
         'The image manipulation library failed to create a new image.',
@@ -255,12 +212,12 @@ async function doResize(
 
   for (const intermediateUri of intermediateUris) {
     if (newDataUri?.path !== normalizePath(intermediateUri)) {
-      safeDeleteAsync(intermediateUri)
+      safeDelete(intermediateUri)
     }
   }
 
   if (newDataUri) {
-    safeDeleteAsync(imageRes.uri)
+    safeDelete(imageRes.uri)
     return newDataUri
   }
 
@@ -270,53 +227,27 @@ async function doResize(
 }
 
 async function moveToPermanentPath(path: string, ext: string): Promise<string> {
-  /*
-  Since this package stores images in a temp directory, we need to move the file to a permanent location.
-  Relevant: IOS bug when trying to open a second time:
-  https://github.com/ivpusic/react-native-image-crop-picker/issues/1199
-  */
-  const filename = uuid.v4()
-
-  // cacheDirectory will not ever be null on native, but it could be on web. This function only ever gets called on
-  // native so we assert as a string.
-  const destinationPath = joinPath(cacheDirectory as string, filename + ext)
-  await copyAsync({
-    from: normalizePath(path),
-    to: normalizePath(destinationPath),
-  })
-  safeDeleteAsync(path)
-  return normalizePath(destinationPath)
+  const destination = new File(Paths.cache, `${uuid.v4()}${ext}`)
+  await new File(normalizePath(path)).move(destination)
+  return destination.uri
 }
 
-export async function safeDeleteAsync(path: string) {
-  // Normalize is necessary for Android, otherwise it doesn't delete.
-  const normalizedPath = normalizePath(path)
+export function safeDelete(path: string) {
+  const uri = normalizePath(path)
   try {
-    await deleteAsync(normalizedPath, {idempotent: true})
-  } catch (e) {
-    console.error('Failed to delete file', e)
+    const info = Paths.info(uri)
+    if (info.isDirectory) {
+      new Directory(uri).delete()
+    } else if (info.exists) {
+      new File(uri).delete()
+    }
+  } catch (err) {
+    logger.warn('Failed to delete temporary media', {safeMessage: err})
   }
 }
 
-function joinPath(a: string, b: string) {
-  if (a.endsWith('/')) {
-    if (b.startsWith('/')) {
-      return a.slice(0, -1) + b
-    }
-    return a + b
-  } else if (b.startsWith('/')) {
-    return a + b
-  }
-  return a + '/' + b
-}
-
-function normalizePath(str: string, allPlatforms = false): string {
-  if (IS_ANDROID || allPlatforms) {
-    if (!str.startsWith('file://')) {
-      return `file://${str}`
-    }
-  }
-  return str
+function normalizePath(path: string) {
+  return path.startsWith('/') ? `file://${path}` : path
 }
 
 export async function saveBytesToDisk(
@@ -345,25 +276,13 @@ export async function saveToDevice(
       })
       return true
     } else {
-      const permissions =
-        await StorageAccessFramework.requestDirectoryPermissionsAsync()
-
-      if (!permissions.granted) {
-        return false
-      }
-
-      const fileUrl = await StorageAccessFramework.createFileAsync(
-        permissions.directoryUri,
-        filename,
-        type,
-      )
-
-      await writeAsStringAsync(fileUrl, encoded, {
-        encoding: EncodingType.Base64,
-      })
+      const directory = await Directory.pickDirectoryAsync()
+      const file = directory.createFile(filename, type)
+      await file.write(encoded, {encoding: EncodingType.Base64})
       return true
     }
   } catch (e) {
+    if (isCancelledError(e)) return false
     logger.error('Error occurred while saving file', {message: e})
     return false
   }
@@ -374,20 +293,14 @@ async function withTempFile<T>(
   encoded: string,
   cb: (url: string) => T | Promise<T>,
 ): Promise<T> {
-  // cacheDirectory will not ever be null so we assert as a string.
-  // Using a directory so that the file name is not a random string
-  const tmpDirUri = joinPath(cacheDirectory as string, String(uuid.v4()))
-  await makeDirectoryAsync(tmpDirUri, {intermediates: true})
-
+  const directory = new Directory(Paths.cache, String(uuid.v4()))
+  directory.create({intermediates: true})
   try {
-    const tmpFileUrl = joinPath(tmpDirUri, filename)
-    await writeAsStringAsync(tmpFileUrl, encoded, {
-      encoding: EncodingType.Base64,
-    })
-
-    return await cb(tmpFileUrl)
+    const file = new File(directory, filename)
+    await file.write(encoded, {encoding: EncodingType.Base64})
+    return await cb(file.uri)
   } finally {
-    safeDeleteAsync(tmpDirUri)
+    safeDelete(directory.uri)
   }
 }
 
@@ -414,32 +327,28 @@ export function getResizedDimensions(originalDims: {
 }
 
 async function downloadImage(uri: string, destName: string, timeout: number) {
-  // Download to a temp path first, then rename with the correct extension
-  // based on the response's mimeType.
-  const tempPath = `${cacheDirectory ?? ''}/${destName}.bin`
-  const dlResumable = createDownloadResumable(uri, tempPath, {cache: true})
-  let timedOut = false
-  const to1 = setTimeout(() => {
-    timedOut = true
-    void dlResumable.cancelAsync()
-  }, timeout)
+  const directory = new Directory(Paths.cache, `${destName}-download`)
+  directory.create({intermediates: true})
 
-  const dlRes = await dlResumable.downloadAsync()
-  clearTimeout(to1)
-
-  if (!dlRes?.uri) {
-    if (timedOut) {
-      throw new Error('Failed to download image - timed out')
-    } else {
-      throw new Error('Failed to download image - dlRes is undefined')
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeout)
+  try {
+    const file = await File.downloadFileAsync(uri, directory, {
+      signal: controller.signal,
+    })
+    const extension = MIME_TO_EXT[file.type] ?? 'jpg'
+    const destination = new File(Paths.cache, `${destName}.${extension}`)
+    await file.move(destination)
+    return destination.uri
+  } catch (err) {
+    if (controller.signal.aborted) {
+      throw new Error('Failed to download image - timed out', {cause: err})
     }
+    throw err
+  } finally {
+    clearTimeout(timer)
+    safeDelete(directory.uri)
   }
-
-  const ext = extFromMime(dlRes.mimeType)
-  const finalPath = `${cacheDirectory ?? ''}/${destName}.${ext}`
-  await moveAsync({from: dlRes.uri, to: finalPath})
-
-  return normalizePath(finalPath)
 }
 
 const MIME_TO_EXT: Record<string, string> = {
@@ -447,8 +356,4 @@ const MIME_TO_EXT: Record<string, string> = {
   'image/webp': 'webp',
   'image/png': 'png',
   'image/gif': 'gif',
-}
-
-function extFromMime(mimeType?: string | null): string {
-  return (mimeType && MIME_TO_EXT[mimeType]) || 'jpg'
 }

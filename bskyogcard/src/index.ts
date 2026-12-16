@@ -16,6 +16,7 @@ export * from './logger.js'
 export class CardService {
   public server?: http.Server
   public metricsServer?: http.Server
+  public onFatalError?: () => void
   private terminator?: HttpTerminator
   private metricsTerminator?: HttpTerminator
 
@@ -60,9 +61,9 @@ export class CardService {
     app.use(metricsMiddleware)
 
     app = routes(ctx, app)
-    app.use(errorHandler)
-
-    return new CardService(app, ctx, registry)
+    const service = new CardService(app, ctx, registry)
+    app.use(errorHandler(() => service.onFatalError?.()))
+    return service
   }
 
   async start({serveMetrics = true} = {}) {

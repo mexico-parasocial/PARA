@@ -3,6 +3,7 @@
  */
 
 import {type Platform} from 'react-native'
+import {type AtUriString, type DidString} from '@atproto/syntax'
 
 import {type NotificationReason} from '#/lib/hooks/useNotificationHandler'
 import {type VideoCompressSkipReason} from '#/lib/media/video/types'
@@ -1405,13 +1406,41 @@ export type Events = {
     durationMs: number
   }
   'atmosphere:content:impression': {
-    tab: 'activity' | 'explore'
+    tab: 'activity' | 'discover'
     collection: string
+    uri: AtUriString
+    authorDid: DidString
   }
   'atmosphere:section:impression': {tab: 'explore'; collection: string}
   'atmosphere:content:press': {
     tab: 'activity' | 'explore' | 'discover'
     collection: string
+    uri: AtUriString
+    authorDid: DidString
+    destination: 'external' | 'photoDialog' | 'post'
+  }
+  'atmosphere:photo:externalPress': {
+    tab: 'activity' | 'explore' | 'discover'
+    collection: string
+    uri: AtUriString
+    authorDid: DidString
+    source: 'cta'
+  }
+  'atmosphere:app:press': {
+    appProfileDid?: DidString
+    appUrl: string
+    destination:
+      'appDialog' | 'external' | 'appStore' | 'googlePlay' | 'profile'
+  }
+  'atmosphere:info:press': {}
+  'atmosphere:interstitial:seen': {
+    tab: 'activity'
+    interstitial: 'featuredApps' | 'recommendedPublications'
+    position: number
+  }
+  'atmosphere:liveNow:seen': {
+    tab: 'activity'
+    streamCount: number
   }
   'atmosphere:nux:impression': {}
   'atmosphere:nux:learnMore': {}

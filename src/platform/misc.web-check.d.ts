@@ -50,6 +50,7 @@ declare module 'expo-file-system' {
     type UploadTask,
   } from 'expo-file-system/build/NetworkTasks'
   import {
+    type DownloadOptions,
     type DownloadTaskOptions,
     type UploadOptions,
     type UploadResult,
@@ -80,6 +81,11 @@ declare module 'expo-file-system' {
     slice(start?: number, end?: number, contentType?: string): Blob
     upload(url: string, options?: UploadOptions): Promise<UploadResult>
     createUploadTask(url: string, options?: UploadOptions): UploadTask
+    static downloadFileAsync(
+      url: string,
+      destination: File | Directory,
+      options?: DownloadOptions,
+    ): Promise<File>
     static createDownloadTask(
       url: string,
       destination: File | Directory,
@@ -98,6 +104,7 @@ declare module 'expo-file-system' {
     get name(): string
     createFile(name: string, mimeType: string | null): File
     createDirectory(name: string): Directory
+    static pickDirectoryAsync(initialUri?: string): Promise<Directory>
     watch(
       callback: (event: WatchEvent<File | Directory>) => void,
       options?: WatchOptions,

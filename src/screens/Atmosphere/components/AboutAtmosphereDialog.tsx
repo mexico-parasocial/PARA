@@ -8,18 +8,34 @@ import {Text} from '#/components/Typography'
 
 export function AboutAtmosphereDialog({
   control,
+  firstActionTitle,
 }: {
   control: Dialog.DialogControlProps
+  firstActionTitle?: string
 }) {
   const {t: l} = useLingui()
   return (
     <Dialog.Outer control={control}>
       <Dialog.Handle />
-      <Dialog.ScrollableInner label={l`About the Atmosphere`}>
+      <Dialog.ScrollableInner
+        label={
+          firstActionTitle
+            ? l`Welcome to the Atmosphere!`
+            : l`About the Atmosphere`
+        }>
         <View style={a.gap_md}>
           <Text style={[a.text_lg, a.font_semi_bold]}>
-            <Trans>About the Atmosphere</Trans>
+            {firstActionTitle ? (
+              <Trans>Welcome to the Atmosphere!</Trans>
+            ) : (
+              <Trans>About the Atmosphere</Trans>
+            )}
           </Text>
+          {firstActionTitle ? (
+            <Text numberOfLines={2} style={a.font_semi_bold}>
+              {firstActionTitle}
+            </Text>
+          ) : null}
           <Text>
             <Trans>
               The Atmosphere is a network of apps built on the AT Protocol. Use

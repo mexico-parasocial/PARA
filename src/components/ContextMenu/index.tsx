@@ -14,6 +14,7 @@ import {
   Dimensions,
   Keyboard,
   type LayoutChangeEvent,
+  type LayoutRectangle,
   Pressable,
   type ScaledSize,
   type StyleProp,
@@ -41,7 +42,6 @@ import Animated, {
   type WithSpringConfig,
 } from 'react-native-reanimated'
 import {
-  type EdgeInsets,
   useSafeAreaFrame,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context'
@@ -144,6 +144,31 @@ export function Root({children}: {children: React.ReactNode}) {
     setMeasurement(null)
   }, [])
 
+  const syncHoverables = useCallback(() => {
+    clearTimeout(syncHoverablesThrottleRef.current)
+    syncHoverablesThrottleRef.current = setTimeout(() => {
+      hoverablesSV.set(
+        Object.fromEntries(
+          [...hoverables.current].map(([id, {rect}]) => [id, {id, rect}]),
+        ),
+      )
+    }, 1)
+  }, [hoverablesSV])
+
+  const registerHoverable = useCallback(
+    (id: string, rect: Measurement, onTouchUp: () => void) => {
+      hoverables.current.set(id, {id, rect, onTouchUp})
+      syncHoverables()
+      return () => {
+        hoverables.current.delete(id)
+        syncHoverables()
+      }
+    },
+    [syncHoverables],
+  )
+
+  useEffect(() => () => clearTimeout(syncHoverablesThrottleRef.current), [])
+
   const context = useMemo(
     () =>
       ({
@@ -174,29 +199,7 @@ export function Root({children}: {children: React.ReactNode}) {
             }),
           )
         },
-        registerHoverable: (
-          id: string,
-          rect: Measurement,
-          onTouchUp: () => void,
-        ) => {
-          hoverables.current.set(id, {id, rect, onTouchUp})
-          // we need this data on the UI thread, but we want to limit cross-thread communication
-          // and this function will be called in quick succession, so we need to throttle it
-          if (syncHoverablesThrottleRef.current)
-            clearTimeout(syncHoverablesThrottleRef.current)
-          syncHoverablesThrottleRef.current = setTimeout(() => {
-            syncHoverablesThrottleRef.current = undefined
-            hoverablesSV.set(
-              Object.fromEntries(
-                // eslint-ignore
-                [...hoverables.current.entries()].map(([id, {rect}]) => [
-                  id,
-                  {id, rect},
-                ]),
-              ),
-            )
-          }, 1)
-        },
+        registerHoverable,
         hoverablesSV,
         onTouchUpMenuItem: onHoverableTouchUp,
         hoveredMenuItem,
@@ -214,6 +217,7 @@ export function Root({children}: {children: React.ReactNode}) {
       animationSV,
       translationSV,
       hoverablesSV,
+      registerHoverable,
       onHoverableTouchUp,
       hoveredMenuItem,
       setHoveredMenuItem,
@@ -262,7 +266,6 @@ export function Trigger({
 }: TriggerProps) {
   const context = useContextMenuContext()
   const haptics = useHaptics()
-  const insets = useSafeAreaInsets()
   const ref = useRef<React.ComponentRef<typeof View>>(null)
   const isFocused = useIsFocused()
   const [image, setImage] = useState<string | null>(null)
@@ -275,7 +278,7 @@ export function Trigger({
     async (mode: 'full' | 'auxiliary-only') => {
       haptics.longPress()
       const [measurement, capture] = await Promise.all([
-        measureView(ref.current, insets),
+        measureView(ref.current),
         captureRef(ref, {result: 'data-uri'}).catch(err => {
           logger.error(err instanceof Error ? err : String(err), {
             message: 'Failed to capture image of context menu trigger',
@@ -296,7 +299,7 @@ export function Trigger({
   useEffect(() => {
     if (context.isOpen && context.measurement) {
       const hide = KeyboardEvents.addListener('keyboardDidHide', () => {
-        measureView(ref.current, insets)
+        measureView(ref.current)
           .then(newMeasurement => {
             if (!newMeasurement || !context.measurement) return
             if (
@@ -316,7 +319,7 @@ export function Trigger({
         hide.remove()
       }
     }
-  }, [context, insets])
+  }, [context])
 
   const tapGesture = useTapGesture({
     numberOfTaps: 1,
@@ -340,6 +343,7 @@ export function Trigger({
     animationSV,
   } = context
   const hoveredItemSV = useSharedValue<string | null>(null)
+  const hasDraggedSV = useSharedValue(false)
 
   useAnimatedReaction(
     () => hoveredItemSV.get(),
@@ -356,20 +360,24 @@ export function Trigger({
     averageTouches: true,
     onActivate: () => {
       'worklet'
+      hoveredItemSV.set(null)
+      hasDraggedSV.set(false)
       scheduleOnRN(open, 'full')
     },
     onUpdate: evt => {
       'worklet'
+      if (!hasDraggedSV.get()) {
+        if (Math.hypot(evt.translationX, evt.translationY) < 10) return
+        hasDraggedSV.set(true)
+      }
       const item = getHoveredHoverable(evt, hoverablesSV, translationSV)
       hoveredItemSV.set(item)
     },
-    onDeactivate: () => {
+    onDeactivate: evt => {
       'worklet'
-      // don't recalculate hovered item - if they haven't moved their finger from
-      // the initial press, it's jarring to then select the item underneath
-      // as the menu may have slid into place beneath their finger
       const item = hoveredItemSV.get()
-      if (item) {
+      hoveredItemSV.set(null)
+      if (!evt.canceled && item) {
         scheduleOnRN(onTouchUpMenuItem, item)
       }
     },
@@ -799,46 +807,44 @@ export function Item({
 
   const {close, measurement, registerHoverable} = context
 
-  const handleLayout = useCallback(
-    (evt: LayoutChangeEvent) => {
-      if (!measurement) return // should be impossible
+  const [layout, setLayout] = useState<LayoutRectangle>()
+  const onSelect = useNonReactiveCallback(() => {
+    close()
+    onPress()
+  })
 
-      const layout = evt.nativeEvent.layout
+  useEffect(() => {
+    if (!measurement || !layout || rest.disabled) return
 
-      const yOffset = position
-        ? position.y
-        : measurement.y + measurement.height + tokens.space.xs
-      const xOffset = position
-        ? position.x
-        : align === 'left'
-          ? measurement.x + menuXOffset
-          : measurement.x + measurement.width - layout.width - menuXOffset
+    const yOffset =
+      position?.y ?? measurement.y + measurement.height + tokens.space.xs
+    const xOffset =
+      position?.x ??
+      (align === 'left'
+        ? measurement.x + menuXOffset
+        : measurement.x + measurement.width - layout.width - menuXOffset)
 
-      registerHoverable(
-        id,
-        {
-          width: layout.width,
-          height: layout.height,
-          y: yOffset + layout.y,
-          x: xOffset + layout.x,
-        },
-        () => {
-          close()
-          onPress()
-        },
-      )
-    },
-    [
+    return registerHoverable(
       id,
-      measurement,
-      registerHoverable,
-      close,
-      onPress,
-      align,
-      menuXOffset,
-      position,
-    ],
-  )
+      {
+        width: layout.width,
+        height: layout.height,
+        y: yOffset + layout.y,
+        x: xOffset + layout.x,
+      },
+      onSelect,
+    )
+  }, [
+    align,
+    id,
+    layout,
+    measurement,
+    menuXOffset,
+    onSelect,
+    position,
+    registerHoverable,
+    rest.disabled,
+  ])
 
   const itemContext = useMemo(
     () => ({disabled: Boolean(rest.disabled), destructive}),
@@ -848,7 +854,7 @@ export function Item({
   return (
     <Pressable
       {...rest}
-      onLayout={handleLayout}
+      onLayout={event => setLayout(event.nativeEvent.layout)}
       accessibilityHint=""
       accessibilityLabel={label}
       onFocus={onFocus}
@@ -982,24 +988,11 @@ export function Divider() {
   )
 }
 
-function measureView(
-  view: React.ComponentRef<typeof View> | null,
-  insets: EdgeInsets,
-) {
+function measureView(view: React.ComponentRef<typeof View> | null) {
   if (!view) return Promise.resolve(null)
   return new Promise<Measurement>(resolve => {
-    view?.measureInWindow((x, y, width, height) =>
-      resolve({
-        x,
-        y:
-          y +
-          platform({
-            default: 0,
-            android: insets.top, // not included in measurement
-          }),
-        width,
-        height,
-      }),
+    view.measureInWindow((x, y, width, height) =>
+      resolve({x, y, width, height}),
     )
   })
 }

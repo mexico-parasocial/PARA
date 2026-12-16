@@ -44,6 +44,7 @@ import {
   HomeHeaderModeProvider,
   useHomeHeaderMode,
 } from '#/view/com/util/MainScrollProvider'
+import {HomeScreen as LegacyHomeScreen} from '#/view/screens/Home'
 import {NoFeedsPinned} from '#/screens/Home/NoFeedsPinned'
 import * as Layout from '#/components/Layout'
 import {useAnalytics} from '#/analytics'
@@ -53,6 +54,15 @@ import {FeedPage} from './FeedPage'
 import {type FeedDescriptor} from './queries/postFeed'
 
 type Props = NativeStackScreenProps<HomeTabNavigatorParams, 'Home' | 'Start'>
+type FollowingV2FeedInfo = SavedFeedSourceInfo & {
+  feedDescriptor: FeedDescriptor
+}
+
+function supportsFollowingV2(
+  feed: SavedFeedSourceInfo,
+): feed is FollowingV2FeedInfo {
+  return feed.feedDescriptor !== 'para-timeline'
+}
 export function HomeScreen(props: Props) {
   const {setShowLoggedOut} = useLoggedOutViewControls()
   const {data: preferences} = usePreferencesQuery()
@@ -91,6 +101,9 @@ export function HomeScreen(props: Props) {
   ])
 
   if (preferences && pinnedFeedInfos && !isPinnedFeedsLoading) {
+    if (!pinnedFeedInfos.every(supportsFollowingV2)) {
+      return <LegacyHomeScreen {...props} />
+    }
     return (
       <Layout.Screen testID="HomeScreen" noInsetTop={IS_NATIVE}>
         <HomeHeaderModeProvider>
@@ -118,7 +131,7 @@ function HomeScreenReady({
   pinnedFeedInfos,
 }: Props & {
   preferences: UsePreferencesQueryResponse
-  pinnedFeedInfos: SavedFeedSourceInfo[]
+  pinnedFeedInfos: FollowingV2FeedInfo[]
 }) {
   const {i18n} = useLingui()
   const ax = useAnalytics()
@@ -126,12 +139,13 @@ function HomeScreenReady({
     () => pinnedFeedInfos.map(f => f.feedDescriptor),
     [pinnedFeedInfos],
   )
-  const maybeRawSelectedFeed: FeedDescriptor | undefined =
-    useSelectedFeed() ?? allFeeds[0]
+  const maybeRawSelectedFeed = useSelectedFeed() ?? allFeeds[0]
   const setSelectedFeed = useSetSelectedFeed()
-  const maybeFoundIndex = allFeeds.indexOf(maybeRawSelectedFeed)
+  const maybeFoundIndex = allFeeds.findIndex(
+    feed => feed === maybeRawSelectedFeed,
+  )
   const selectedIndex = Math.max(0, maybeFoundIndex)
-  const maybeSelectedFeed: FeedDescriptor | undefined = allFeeds[selectedIndex]
+  const maybeSelectedFeed = allFeeds[selectedIndex]
   const selectedFeedInfo = pinnedFeedInfos[selectedIndex]
   const requestNotificationsPermission = useRequestNotificationsPermission()
 

@@ -1,9 +1,5 @@
 import {Asset} from 'expo-asset'
-import {
-  documentDirectory,
-  getInfoAsync,
-  readDirectoryAsync,
-} from 'expo-file-system/legacy'
+import {Directory, File, Paths} from 'expo-file-system'
 import {type ImagePickerResult} from 'expo-image-picker'
 import ExpoImageCropTool, {
   type OpenCropperOptions,
@@ -12,6 +8,7 @@ import ExpoImageCropTool, {
 import {IMAGE_SIZE_CONFIG_2K_1MB} from '#/lib/constants'
 import {IS_ANDROID} from '#/env'
 import {compressIfNeeded} from './manip'
+import {getUriSize} from './uriSize'
 import {type PickerImage} from './picker.shared'
 
 async function getFile() {
@@ -19,27 +16,23 @@ async function getFile() {
     return await getAndroidFile()
   }
 
-  const imagesDir = documentDirectory!
+  const path = Paths.document.uri
     .split('/')
     .slice(0, -6)
     .concat(['Media', 'DCIM', '100APPLE'])
     .join('/')
-
-  let files = await readDirectoryAsync(imagesDir)
-  files = files.filter(file => file.endsWith('.JPG'))
-  const file = `${imagesDir}/${files[0]}`
-
-  const fileInfo = await getInfoAsync(file)
-
-  if (!fileInfo.exists) {
-    throw new Error('Failed to get file info')
+  const file = new Directory(path)
+    .list()
+    .find(entry => entry instanceof File && /\.jpg$/i.test(entry.name))
+  if (!(file instanceof File)) {
+    throw new Error('No sample photos in the iOS simulator library')
   }
 
   return await compressIfNeeded(
     {
-      path: file,
+      path: file.uri,
       mime: 'image/jpeg',
-      size: fileInfo.size,
+      size: file.size,
       width: 4288,
       height: 2848,
     },
@@ -62,12 +55,6 @@ async function getAndroidFile() {
   await asset.downloadAsync()
 
   const path = asset.localUri!
-  const fileInfo = await getInfoAsync(path)
-
-  if (!fileInfo.exists) {
-    throw new Error('Failed to get file info')
-  }
-
   /*
    * Dimensions of the bundled asset (assets/images/welcome-modal-bg.jpg). Only
    * used for downstream aspect-ratio display; the actual bytes are read from
@@ -77,7 +64,7 @@ async function getAndroidFile() {
     {
       path,
       mime: 'image/jpeg',
-      size: fileInfo.size,
+      size: await getUriSize(path),
       width: 1432,
       height: 1025,
     },

@@ -15,6 +15,7 @@ import {
   createBottomTabNavigator,
 } from '@react-navigation/bottom-tabs'
 import {
+  CommonActions,
   createNavigationContainerRef,
   DarkTheme,
   DefaultTheme,
@@ -32,8 +33,13 @@ import {
   isChatNotificationPayload,
   notificationToURL,
   storePayloadForAccountSwitch,
+  takeStoredModerationPush,
 } from '#/lib/hooks/useNotificationHandler'
 import {useWebScrollRestoration} from '#/lib/hooks/useWebScrollRestoration'
+import {
+  type ModerationPush,
+  moderationPushDestination,
+} from '#/lib/notifications/moderation'
 import {useCallOnce} from '#/lib/once'
 import {getCurrentRoute, getTabState, TabState} from '#/lib/routes/helpers'
 import {getNavigationActionFromPath, LINKING} from '#/lib/routes/linking'
@@ -1635,7 +1641,10 @@ const FlatNavigator = ({
 
 let didHandlePushNotificationEntry = false
 
-function RoutesContainer({children}: React.PropsWithChildren<{}>) {
+function RoutesContainer({
+  children,
+  restricted = false,
+}: React.PropsWithChildren<{restricted?: boolean}>) {
   const ax = useAnalytics()
   // eslint-disable-next-line react-compiler/react-compiler
   const notyLogger = ax.logger.useChild(ax.logger.Context.Notifications)
@@ -1654,10 +1663,8 @@ function RoutesContainer({children}: React.PropsWithChildren<{}>) {
    * Non-reactive because we need the latest data from some hooks
    * after an async call - sfn
    */
-  const handleChatNotification = useNonReactiveCallback(
-    (payload: ChatNotificationPayload) => {
-      notyLogger.debug(`handleChatNotification`, {payload})
-
+  const handleAccountBoundNotification = useNonReactiveCallback(
+    (payload: ChatNotificationPayload | ModerationPush) => {
       if (payload.recipientDid !== currentAccount?.did) {
         // handled in useNotificationHandler after account switch finishes
         storePayloadForAccountSwitch(payload)
@@ -1669,6 +1676,8 @@ function RoutesContainer({children}: React.PropsWithChildren<{}>) {
         } else {
           setShowLoggedOut(true)
         }
+      } else if (payload.reason === 'moderation-inbox') {
+        void navigate(moderationPushDestination(payload))
       } else if (
         payload.reason === 'chat-message' ||
         payload.reason === 'chat-reaction' ||
@@ -1704,10 +1713,6 @@ function RoutesContainer({children}: React.PropsWithChildren<{}>) {
     const notificationResponse = Notifications.getLastNotificationResponse()
 
     if (notificationResponse) {
-      notyLogger.debug(`handlePushNotificationEntry: response`, {
-        response: notificationResponse,
-      })
-
       // Clear the last notification response to ensure it's not used again
       try {
         Notifications.clearLastNotificationResponse()
@@ -1718,16 +1723,25 @@ function RoutesContainer({children}: React.PropsWithChildren<{}>) {
         )
       }
 
+      if (
+        notificationResponse.actionIdentifier !==
+        Notifications.DEFAULT_ACTION_IDENTIFIER
+      )
+        return
+
       const payload = getNotificationPayload(notificationResponse.notification)
 
-      if (payload) {
+      if (payload && (!restricted || payload.reason === 'moderation-inbox')) {
         ax.metric('notifications:openApp', {
           reason: payload.reason,
           causedBoot: true,
         })
 
-        if (isChatNotificationPayload(payload)) {
-          handleChatNotification(payload)
+        if (
+          isChatNotificationPayload(payload) ||
+          payload.reason === 'moderation-inbox'
+        ) {
+          handleAccountBoundNotification(payload)
         } else if (payload.reason === 'matrix-message') {
           void dispatchNavigationAction(
             getCommunityChatNavigationAction({
@@ -1760,11 +1774,19 @@ function RoutesContainer({children}: React.PropsWithChildren<{}>) {
     })
     previousScreen.current = currentScreen
 
+    const storedModerationPush = takeStoredModerationPush(currentAccount?.did)
+    if (storedModerationPush) {
+      void navigate(moderationPushDestination(storedModerationPush))
+    }
     handlePushNotificationEntry()
 
     ax.metric('router:navigate', {})
 
-    if (currentAccount && shouldRequestEmailConfirmation(currentAccount)) {
+    if (
+      !restricted &&
+      currentAccount &&
+      shouldRequestEmailConfirmation(currentAccount)
+    ) {
       emailDialogControl.open({
         id: EmailDialogScreenID.VerificationReminder,
       })
@@ -1794,7 +1816,7 @@ function RoutesContainer({children}: React.PropsWithChildren<{}>) {
   return (
     <NavigationContainer
       ref={navigationRef}
-      linking={LINKING}
+      linking={restricted ? undefined : LINKING}
       theme={theme}
       onStateChange={() => {
         const currentScreen = getCurrentRouteName()
@@ -1849,11 +1871,25 @@ function dispatchNavigationAction(
   ])
 }
 
+function navigateToPath(path: string) {
+  const action = getNavigationActionFromPath(path)
+  if (action) void dispatchNavigationAction(action)
+}
+
+function isNavigationReady() {
+  return navigationRef.isReady()
+}
+
 function navigate(destination: CommonNavigationDestination) {
   if (!navigationRef.isReady()) return Promise.resolve()
-  return dispatchNavigationAction(
-    getCommonNavigationAction(destination, navigationRef.getRootState()),
-  )
+  const state = navigationRef.getRootState()
+  if (state.routeNames.includes(destination.name)) {
+    return dispatchNavigationAction(
+      CommonActions.navigate(destination.name, destination.params),
+    )
+  }
+  if (state.routeNames.includes('Takendown')) return Promise.resolve()
+  return dispatchNavigationAction(getCommonNavigationAction(destination, state))
 }
 
 function resetToTab(tab: 'Home' | 'Search' | 'Data' | 'Notifications') {
@@ -1885,7 +1921,9 @@ function reset(): Promise<void> {
 
 export {
   FlatNavigator,
+  isNavigationReady,
   navigate,
+  navigateToPath,
   reset,
   resetToTab,
   RoutesContainer,
