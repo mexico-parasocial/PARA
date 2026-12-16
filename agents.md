@@ -725,6 +725,24 @@ decision is made.
 
 ---
 
+## 2026-11-10: Onboarding defaults and the civic home
+
+- Onboarding and signup pin `DEFAULT_ONBOARDING_SAVED_FEEDS` (the Following
+  timeline), not Bluesky's Discover/Video feed generators, and follow no one
+  but the members of a starter pack the user arrived through. Bluesky's
+  `BSKY_APP_ACCOUNT_DID` is not followed: it is not part of PARA and does not
+  exist on a local network. The SDK sync `1f4655bfe` restored upstream's
+  defaults once; re-apply PARA's when a sync touches `StepFinished` or
+  `create-account.ts`.
+- The onboarding "civic home" state is a device preference,
+  `useCivicHomeState` (`state/preferences/civic-home.tsx`, persisted
+  `civicHomeState`, `MEXICAN_STATES` spelling, undefined for Nacional). It
+  pre-selects Communities "Find by state" and the Cabildeos "In your region"
+  shelf. It is never published: not evidence of residency, never a gate.
+- The onboarding compass step only picks a ninth and asks for party
+  membership; both save through `usePoliticalAffiliation`, each touching only
+  its own type.
+
 ## 2026-11-07: Web builds read `.env`; the bridge needs CORS for web
 
 - Expo's webpack config passes no `EXPO_PUBLIC_*` values (SDK 41+) and only
